@@ -1,0 +1,186 @@
+<Window x:Class="HamLog.App.Views.StationProfileEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HamLog — Station callsign"
+        Width="660"
+        Height="640"
+        MinWidth="560"
+        MinHeight="520"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource AppBackgroundBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="Window_KeyDown">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BorderStrongBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Title bar -->
+            <Grid Grid.Row="0" Background="{StaticResource TitleBarBrush}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource AccentBrush}" Margin="0,0,10,0">
+                        <TextBlock Text="&#xE77B;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="10"
+                                   Foreground="#1C1408"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="{Binding WindowTitle}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource IconButtonStyle}" Content="&#xE8BB;" FontSize="10" Width="38" Height="30" Margin="0,0,6,0" Click="Cancel_Click" />
+            </Grid>
+
+            <!-- Content -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,18,24,18">
+                <StackPanel>
+                    <TextBlock Text="{Binding WindowTitle}" Style="{StaticResource PageTitleStyle}" FontSize="21" />
+                    <TextBlock Text="Each callsign and operating location maps to a TQSL Callsign Certificate (-c) and Station Location (-l) for LoTW uploads."
+                               Style="{StaticResource PageSubtitleStyle}"
+                               Margin="0,4,0,16" />
+
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="STATION CALLSIGN &amp; TQSL" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,12" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Margin="0,0,12,12">
+                                    <TextBlock Text="STATION CALLSIGN *" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox x:Name="CallsignBox"
+                                             Text="{Binding Callsign, UpdateSourceTrigger=PropertyChanged}"
+                                             CharacterCasing="Upper"
+                                             ToolTip="Over-the-air callsign (ADIF STATION_CALLSIGN and TQSL certificate callsign)" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Margin="0,0,0,12">
+                                    <TextBlock Text="PROFILE LABEL" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Friendly label, for example Home, Previous Call, or Portable QTH" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1" Margin="0,0,12,12">
+                                    <TextBlock Text="TQSL STATION LOCATION" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding TqslStationLocation, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Exact Station Location name configured in TQSL for this callsign/QTH" />
+                                    <TextBlock Text="Must match a Station Location in TQSL to upload QSOs." Style="{StaticResource HintStyle}" Margin="0,4,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,12">
+                                    <TextBlock Text="MAIDENHEAD GRID" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding GridSquare, UpdateSourceTrigger=PropertyChanged}"
+                                             CharacterCasing="Upper"
+                                             ToolTip="For example FN31pr" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2" Margin="0,0,12,0">
+                                    <TextBlock Text="OPERATOR CALLSIGN" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding OperatorCallsign, UpdateSourceTrigger=PropertyChanged}"
+                                             CharacterCasing="Upper"
+                                             ToolTip="Optional ADIF OPERATOR callsign (defaults to station callsign when blank)" />
+                                    <TextBlock Text="ADIF/LoTW require a callsign here, not a name." Style="{StaticResource HintStyle}" Margin="0,4,0,0" />
+                                </StackPanel>
+
+                                <CheckBox Grid.Row="2"
+                                          Grid.Column="1"
+                                          Content="Set as active / default station"
+                                          IsChecked="{Binding IsDefault, Mode=TwoWay}"
+                                          VerticalAlignment="Center"
+                                          Margin="0,12,0,0" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="CERTIFICATE DATE RANGE &amp; NOTES (OPTIONAL)" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                            <TextBlock Text="Helpful for previous callsigns: warns if QSOs fall outside the dates covered by your LoTW Callsign Certificate."
+                                       Style="{StaticResource CaptionStyle}"
+                                       Margin="0,0,0,12" />
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="ACTIVE FROM (UTC)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding ActiveFromText, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="yyyy-MM-dd (optional)" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="ACTIVE TO (UTC)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding ActiveToText, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="yyyy-MM-dd (optional — leave blank for your current callsign)" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="NOTES" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     Height="60"
+                                     VerticalContentAlignment="Top"
+                                     VerticalScrollBarVisibility="Auto" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="24,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               Foreground="{StaticResource DangerBrush}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center"
+                               Margin="0,0,16,0"
+                               Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Cancel" MinWidth="92" Margin="0,0,8,0" Click="Cancel_Click" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Content="Save station" MinWidth="124" Click="Save_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

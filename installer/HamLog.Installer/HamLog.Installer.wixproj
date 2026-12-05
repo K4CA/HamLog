@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.1</ProductVersion>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName Condition="'$(OutputName)' == ''">HamLog-$(ProductVersion)-win-x64</OutputName>
+    <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\publish\win-x64</PublishDir>
+    <IconPath>$(MSBuildThisFileDirectory)..\..\src\HamLog.App\Assets\HamLog.ico</IconPath>
+    <DefineConstants>PublishDir=$(PublishDir);ProductVersion=$(ProductVersion);IconPath=$(IconPath)</DefineConstants>
+    <!-- .NET self-contained native DLLs occasionally omit a language ID in their version resource (ICE60). -->
+    <SuppressIces>ICE60</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

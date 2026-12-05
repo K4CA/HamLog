@@ -1,0 +1,433 @@
+<UserControl x:Class="HamLog.App.Views.LotwView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:HamLog.App.Infrastructure"
+             Background="Transparent"
+             Foreground="{StaticResource TextBrush}">
+    <Grid Margin="28,22,28,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,18,0">
+                <TextBlock Text="Logbook of the World" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Sign and upload contacts per callsign and TQSL station location, or download confirmations and accepted QSOs across all your callsigns."
+                           Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource GhostButtonStyle}" Content="Open LoTW website" Command="{Binding OpenLotwCommand}" Margin="0,0,8,0" />
+                <Button Style="{StaticResource PrimaryButtonStyle}" Content="Save settings" Command="{Binding SaveSettingsCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Busy -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,0"
+                    Visibility="{Binding Busy, Converter={StaticResource BoolToVisibility}}">
+            <ProgressBar IsIndeterminate="True" Width="150" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding BusyText}" Margin="12,0,0,0" FontSize="12" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Page status -->
+        <Border Grid.Row="2" Margin="0,12,0,0" Padding="12,9" CornerRadius="8" BorderThickness="1"
+                Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisibility}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusLevel}" Value="Success">
+                            <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
+                            <Setter Property="BorderBrush" Value="#245239" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusLevel}" Value="Warning">
+                            <Setter Property="Background" Value="#2A2313" />
+                            <Setter Property="BorderBrush" Value="#5A4820" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusLevel}" Value="Error">
+                            <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+                            <Setter Property="BorderBrush" Value="#5A2A30" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding StatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="12"
+                           Foreground="{Binding StatusLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                           Margin="0,0,9,0"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="3" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Account Credentials & Station Summary -->
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="LOTW ACCOUNT" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                                <TextBlock Text="One lotw.arrl.org login covers your current and previous callsign certificates. Uploads are signed locally with TQSL."
+                                           Style="{StaticResource CaptionStyle}" />
+                            </StackPanel>
+                            <Border Style="{StaticResource ChipStyle}" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="HTTPS" FontSize="9.5" FontWeight="SemiBold" Margin="5,0,0,0" Foreground="{StaticResource TextMutedBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="2.4*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="LOTW USERNAME" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                <TextBlock Text="LOTW PASSWORD" Style="{StaticResource FieldLabelStyle}" />
+                                <PasswordBox infra:PasswordBoxAssistant.Attach="True"
+                                             infra:PasswordBoxAssistant.BoundPassword="{Binding Password, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                                <TextBlock Text="TQSL PATH (OPTIONAL)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding TqslPath, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Leave blank to auto-detect Program Files\TrustedQSL\tqsl.exe" />
+                            </StackPanel>
+                            <Button Grid.Column="3"
+                                    Style="{StaticResource BaseButtonStyle}"
+                                    Content="Browse…"
+                                    Command="{Binding BrowseTqslCommand}"
+                                    VerticalAlignment="Bottom" />
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox Content="Remember password on this PC"
+                                      IsChecked="{Binding RememberPassword, Mode=TwoWay}"
+                                      VerticalAlignment="Top"
+                                      Margin="0,2,16,0" />
+                            <TextBlock Text="Encrypted with Windows DPAPI for your user account."
+                                       Style="{StaticResource HintStyle}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource InsetCardStyle}" Margin="0,12,0,0" Padding="11,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding ProfilesSummaryLevel, Converter={StaticResource ActivityLevelToGlyph}}"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="12"
+                                           Foreground="{Binding ProfilesSummaryLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                                           Margin="0,0,9,0"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding ProfilesSummary}"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center"
+                                           Foreground="{Binding ProfilesSummaryLevel, Converter={StaticResource ActivityLevelToBrush}}" />
+                                <Button Grid.Column="2"
+                                        Margin="12,0,0,0"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Content="Manage callsigns…"
+                                        Command="{Binding ManageProfilesCommand}"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource InsetCardStyle}" Margin="0,8,0,0" Padding="11,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding TqslStatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="12"
+                                           Foreground="{Binding TqslStatusLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                                           Margin="0,0,9,0"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding TqslStatus}"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           Foreground="{Binding TqslStatusLevel, Converter={StaticResource ActivityLevelToBrush}}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Check in / check out -->
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="20">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="CHECK IN TO LOTW" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                                    <TextBlock Text="Sign &amp; upload" FontSize="18" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <Border Style="{StaticResource ChipStyle}" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6" Height="6" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="UPLOAD" FontSize="9.5" FontWeight="SemiBold" Margin="5,0,0,0" Foreground="{StaticResource AccentTextBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="Splits QSOs by station callsign and TQSL location, signs each batch with its matching Callsign Certificate, and uploads to LoTW."
+                                       Style="{StaticResource CaptionStyle}"
+                                       Margin="0,9,0,14" />
+
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="STATION CALLSIGN / PROFILE" Style="{StaticResource FieldLabelStyle}" />
+                                <ComboBox ItemsSource="{Binding UploadTargets}"
+                                          DisplayMemberPath="Label"
+                                          SelectedItem="{Binding SelectedUploadTarget, Mode=TwoWay}"
+                                          ToolTip="Choose one callsign/profile (for example a previous callsign) or upload all configured profiles in separate batches." />
+                            </StackPanel>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding PendingUploadCount}" Style="{StaticResource StatValueStyle}" />
+                                    <TextBlock Text="waiting" Style="{StaticResource HintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                    <TextBlock Text="DATE RANGE" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox Width="220"
+                                              ItemsSource="{Binding UploadPeriods}"
+                                              DisplayMemberPath="Label"
+                                              SelectedItem="{Binding SelectedUploadPeriod, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12"
+                                  Visibility="{Binding IsCustomUploadPeriod, Converter={StaticResource BoolToVisibility}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="FROM (UTC)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding CustomFromText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="TO (UTC)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding CustomToText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" />
+                                </StackPanel>
+                            </Grid>
+
+                            <CheckBox Content="Resubmit already-uploaded QSOs (update LoTW data)"
+                                      IsChecked="{Binding ResubmitAlreadySent, Mode=TwoWay}"
+                                      Margin="0,0,0,14"
+                                      ToolTip="Includes QSOs already marked sent and runs TQSL with -a all so corrected details or updated Station Locations replace existing LoTW records." />
+
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding UploadCommand}"
+                                    MinHeight="38">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="Sign &amp; upload to LoTW" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Margin="0,12,0,0"
+                                    Padding="11,9"
+                                    CornerRadius="7"
+                                    Background="{StaticResource SurfaceAltBrush}"
+                                    Visibility="{Binding HasUploadStatus, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding UploadStatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="11"
+                                               Foreground="{Binding UploadStatusLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                                               Margin="0,0,8,0"
+                                               VerticalAlignment="Top" />
+                                    <TextBlock Text="{Binding UploadStatus}"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{Binding UploadStatusLevel, Converter={StaticResource ActivityLevelToBrush}}" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="{Binding LastUploadText}" Style="{StaticResource HintStyle}" Margin="0,11,0,0" />
+                            <TextBlock Text="Each callsign requires a valid TQSL Callsign Certificate and Station Location. Password-protected certificates may block batch signing."
+                                       Style="{StaticResource HintStyle}"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="20">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="CHECK OUT FROM LOTW" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                                    <TextBlock Text="Download from LoTW" FontSize="18" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <Border Style="{StaticResource ChipStyle}" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6" Height="6" Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="SYNC" FontSize="9.5" FontWeight="SemiBold" Margin="5,0,0,0" Foreground="{StaticResource SuccessBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="Requests confirmations or all accepted QSOs from LoTW with STATION_CALLSIGN and station details, matching each record to its own callsign."
+                                       Style="{StaticResource CaptionStyle}"
+                                       Margin="0,9,0,14" />
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="OWN CALLSIGN" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding DownloadCallOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedItem="{Binding SelectedDownloadCall, Mode=TwoWay}"
+                                              ToolTip="Download across all callsigns on your LoTW account or filter to one specific callsign (qso_owncall)." />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="RECORDS TO FETCH" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding DownloadScopes}"
+                                              DisplayMemberPath="Label"
+                                              SelectedItem="{Binding SelectedDownloadScope, Mode=TwoWay}"
+                                              ToolTip="Fetch confirmed QSLs only (qso_qsl=yes) or all accepted LoTW QSOs and confirmations (qso_qsl=no)." />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Bottom">
+                                    <TextBlock Text="SINCE" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox Width="220"
+                                              HorizontalAlignment="Left"
+                                              ItemsSource="{Binding DownloadPeriods}"
+                                              DisplayMemberPath="Label"
+                                              SelectedItem="{Binding SelectedDownloadPeriod, Mode=TwoWay}" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Content="Import unmatched"
+                                          IsChecked="{Binding ImportUnmatched, Mode=TwoWay}"
+                                          VerticalAlignment="Bottom"
+                                          Margin="10,0,0,12"
+                                          ToolTip="Add LoTW records that cannot be matched to a local contact as new QSOs (preserving their STATION_CALLSIGN)." />
+                            </Grid>
+
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding DownloadCommand}"
+                                    MinHeight="38">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="Download from LoTW" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Margin="0,12,0,0"
+                                    Padding="11,9"
+                                    CornerRadius="7"
+                                    Background="{StaticResource SurfaceAltBrush}"
+                                    Visibility="{Binding HasDownloadStatus, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding DownloadStatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="11"
+                                               Foreground="{Binding DownloadStatusLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                                               Margin="0,0,8,0"
+                                               VerticalAlignment="Top" />
+                                    <TextBlock Text="{Binding DownloadStatus}"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{Binding DownloadStatusLevel, Converter={StaticResource ActivityLevelToBrush}}" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="{Binding LastDownloadText}" Style="{StaticResource HintStyle}" Margin="0,11,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Activity -->
+                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="ACTIVITY" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                            <Button HorizontalAlignment="Right"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Content="Clear"
+                                    Command="{Binding ClearActivityCommand}" />
+                        </Grid>
+
+                        <TextBlock Text="No LoTW activity yet. Settings and transfers will appear here."
+                                   Style="{StaticResource HintStyle}"
+                                   Visibility="{Binding HasActivity, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                        <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Activity}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="22" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding TimeText}" Style="{StaticResource MonoStyle}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Level, Converter={StaticResource ActivityLevelToGlyph}}"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="11"
+                                                       Foreground="{Binding Level, Converter={StaticResource ActivityLevelToBrush}}"
+                                                       VerticalAlignment="Top"
+                                                       Margin="0,2,0,0" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding Message}"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{StaticResource TextMutedBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

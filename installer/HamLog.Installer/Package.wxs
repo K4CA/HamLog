@@ -1,0 +1,125 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="HamLog"
+           Manufacturer="HamLog"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="8D4F4B9A-6C21-4E53-9A72-3F1B8E2C6D41"
+           Scope="perMachine"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="HamLog — Amateur Radio Logbook Installer"
+                        Manufacturer="HamLog" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="HamLogIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="HamLogIcon.ico" />
+    <Property Id="ARPHELPLINK" Value="https://www.arrl.org/lotw/" />
+    <Property Id="ARPCOMMENTS" Value="Amateur radio ADIF logbook with multi-callsign LoTW and WSJT-X support." />
+
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch HamLog" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+
+    <ui:WixUI Id="WixUI_InstallDir" />
+
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+
+    <!-- Initialize %LOCALAPPDATA%\HamLog\hamlog.db (and folders) for the installing user without overwriting existing data. -->
+    <CustomAction Id="InitializeDatabase"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]HamLog.exe&quot; --init-db"
+                  Execute="deferred"
+                  Impersonate="yes"
+                  Return="ignore" />
+
+    <CustomAction Id="LaunchApplication"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]HamLog.exe&quot;"
+                  Return="asyncNoWait"
+                  Impersonate="yes" />
+
+    <InstallExecuteSequence>
+      <Custom Action="InitializeDatabase" After="InstallFiles" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="HamLog" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramsFolder" Name="HamLog" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="MainApplication"
+             Title="HamLog Application"
+             Description="Installs HamLog and initializes the local SQLite logbook database."
+             Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="MainExecutable" Guid="5E63A21C-1B8A-4D4B-B824-9A1E3D7C4F20">
+        <File Id="HamLogExe" Source="$(var.PublishDir)\HamLog.exe" KeyPath="yes" />
+      </Component>
+      <Files Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\HamLog.exe" />
+        <Exclude Files="$(var.PublishDir)\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut"
+               Directory="AppProgramsFolder"
+               Guid="6B2E94F1-7A3D-48C0-9F51-4C8B2D6E1A30">
+      <Shortcut Id="ApplicationStartMenuShortcut"
+                Name="HamLog"
+                Description="HamLog — Amateur Radio Logbook"
+                Target="[INSTALLFOLDER]HamLog.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="HamLogIcon.ico" />
+      <RemoveFolder Id="CleanAppProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\HamLog"
+                     Name="StartMenuShortcut"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcut"
+               Directory="DesktopFolder"
+               Guid="C4F18D2E-3A5B-49E1-8B62-7D0A9E3C5F40"
+               Condition="INSTALLDESKTOPSHORTCUT = 1">
+      <Shortcut Id="ApplicationDesktopShortcut"
+                Name="HamLog"
+                Description="HamLog — Amateur Radio Logbook"
+                Target="[INSTALLFOLDER]HamLog.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="HamLogIcon.ico" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\HamLog"
+                     Name="DesktopShortcut"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HamLog.App/HamLog.App.csproj" />
+    <Project Path="src/HamLog.Core/HamLog.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HamLog.Core.Tests/HamLog.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,307 @@
+<Window x:Class="HamLog.App.Views.QsoEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HamLog — QSO"
+        Width="860"
+        Height="860"
+        MinWidth="720"
+        MinHeight="620"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource AppBackgroundBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="Window_KeyDown">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BorderStrongBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Title bar -->
+            <Grid Grid.Row="0" Background="{StaticResource TitleBarBrush}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource AccentBrush}" Margin="0,0,10,0">
+                        <TextBlock Text="&#xE710;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="10"
+                                   Foreground="#1C1408"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="{Binding WindowTitle}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource IconButtonStyle}" Content="&#xE8BB;" FontSize="10" Width="38" Height="30" Margin="0,0,6,0" Click="Cancel_Click" />
+            </Grid>
+
+            <!-- Content -->
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="26,22,26,6">
+                    <StackPanel>
+                        <TextBlock Text="{Binding WindowTitle}" Style="{StaticResource PageTitleStyle}" FontSize="22" />
+                        <TextBlock Text="All dates and times are UTC. Frequency is in MHz." Style="{StaticResource PageSubtitleStyle}" />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Content="Use current UTC"
+                            Click="Now_Click" />
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="26,10,26,20">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="CONTACT" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,12" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Margin="0,0,12,12">
+                                        <TextBlock Text="CALLSIGN *" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox x:Name="CallsignBox" Text="{Binding Callsign, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,12">
+                                        <TextBlock Text="DATE (UTC) *" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding DateText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="0,0,0,12">
+                                        <TextBlock Text="TIME (UTC) *" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding TimeText, UpdateSourceTrigger=PropertyChanged}" ToolTip="HH:mm or HH:mm:ss" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="1" Margin="0,0,12,12">
+                                        <TextBlock Text="BAND" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Band, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Lower" ToolTip="20m, 40m, 2m … derived from frequency when blank" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,12,12">
+                                        <TextBlock Text="FREQUENCY (MHz)" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding FrequencyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="For example 14.074" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,12">
+                                        <TextBlock Text="MODE *" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Mode, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" ToolTip="FT8, FT4, CW, SSB, FM, RTTY …" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="2" Margin="0,0,12,0">
+                                        <TextBlock Text="RST SENT" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding RstSent, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,12,0">
+                                        <TextBlock Text="RST RECEIVED" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding RstReceived, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="MY STATION" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,12" />
+                                <StackPanel Margin="0,0,0,12" Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="STATION PROFILE" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding Profiles}"
+                                              SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayLabel"
+                                              ToolTip="Choose a configured station callsign / TQSL location to populate these fields" />
+                                </StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="MY CALLSIGN" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding MyCallsign, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                        <TextBlock Text="MY GRID" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding MyGrid, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="OPERATOR" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding OperatorName, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="CONTACT DETAILS" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,12" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Margin="0,0,12,12">
+                                        <TextBlock Text="NAME" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,12">
+                                        <TextBlock Text="QTH" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Qth, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="0,0,0,12">
+                                        <TextBlock Text="GRID SQUARE" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Grid, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="1" Margin="0,0,12,0">
+                                        <TextBlock Text="COUNTRY" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Country, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,12,0">
+                                        <TextBlock Text="STATE / PROVINCE" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding State, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="2">
+                                        <TextBlock Text="COUNTY" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding County, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="NOTES &amp; REFERENCES" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,12" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.ColumnSpan="2" Margin="0,0,12,12">
+                                        <TextBlock Text="COMMENT" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 Height="64"
+                                                 VerticalContentAlignment="Top"
+                                                 VerticalScrollBarVisibility="Auto" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="0,0,0,12">
+                                        <TextBlock Text="TX POWER (W)" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding TxPower, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="1" Margin="0,0,12,0">
+                                        <TextBlock Text="CONTEST ID" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding ContestId, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,12,0">
+                                        <TextBlock Text="POTA REF" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding PotaRef, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="2">
+                                        <TextBlock Text="SOTA REF" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding SotaRef, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,14,0,0">
+                                    <TextBlock Text="NOTES" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             Height="70"
+                                             VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource InsetCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="7" Background="{StaticResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="LOTW STATUS" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding LotwStatusText}" Style="{StaticResource CaptionStyle}" />
+                                    <CheckBox Content="Mark for LoTW re-upload (clears sent status)"
+                                              IsChecked="{Binding MarkForLotwReupload, Mode=TwoWay}"
+                                              Margin="0,8,0,0"
+                                              Visibility="{Binding CanMarkForLotwReupload, Converter={StaticResource BoolToVisibility}}"
+                                              ToolTip="Check this if you changed QSO details and want to resubmit this contact to LoTW." />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="26,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{Binding ErrorMessage}"
+                                   Foreground="{StaticResource DangerBrush}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Cancel" MinWidth="96" Margin="0,0,8,0" Click="Cancel_Click" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Content="Save QSO" MinWidth="120" Click="Save_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

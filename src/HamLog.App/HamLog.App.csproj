@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\HamLog.Core\HamLog.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\HamLog.ico" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <LangVersion>14</LangVersion>
+    <AssemblyName>HamLog</AssemblyName>
+    <RootNamespace>HamLog.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\HamLog.ico</ApplicationIcon>
+    <Version>1.0.1</Version>
+    <AssemblyTitle>HamLog — Amateur Radio Logbook</AssemblyTitle>
+    <Product>HamLog</Product>
+    <Company>HamLog</Company>
+    <Description>ADIF logbook with LoTW check-in/check-out and WSJT-X UDP integration.</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

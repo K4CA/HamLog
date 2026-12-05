@@ -1,0 +1,415 @@
+<UserControl x:Class="HamLog.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent"
+             Foreground="{StaticResource TextBrush}">
+    <Grid Margin="28,22,28,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,18,0">
+                <TextBlock Text="Settings" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Station callsigns and TQSL locations, database location, and application information."
+                           Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Command="{Binding AddProfileCommand}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" />
+                    <TextBlock Text="Add station callsign" Margin="7,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <Border Grid.Row="1"
+                Margin="0,14,0,0"
+                Padding="12,9"
+                CornerRadius="8"
+                BorderThickness="1"
+                Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisibility}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusLevel}" Value="Success">
+                            <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
+                            <Setter Property="BorderBrush" Value="#245239" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusLevel}" Value="Warning">
+                            <Setter Property="Background" Value="#2A2313" />
+                            <Setter Property="BorderBrush" Value="#5A4820" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusLevel}" Value="Error">
+                            <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+                            <Setter Property="BorderBrush" Value="#5A2A30" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding StatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="12"
+                           Foreground="{Binding StatusLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                           Margin="0,0,9,0"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Station callsigns & profiles -->
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="STATION CALLSIGNS &amp; PROFILES" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                                <TextBlock Text="Configure your current and previous callsigns along with each TQSL Station Location. LoTW uploads automatically split QSOs by callsign and location."
+                                           Style="{StaticResource CaptionStyle}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Unconfigured callsigns helper notice -->
+                        <Border Margin="0,0,0,12"
+                                Padding="12,10"
+                                CornerRadius="8"
+                                Background="#2A2313"
+                                BorderBrush="#5A4820"
+                                BorderThickness="1"
+                                Visibility="{Binding HasUnconfiguredNotice, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE7BA;"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="13"
+                                           Foreground="{StaticResource WarningBrush}"
+                                           Margin="0,1,10,0"
+                                           VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding UnconfiguredNotice}"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextBrush}"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="2"
+                                        Margin="12,0,0,0"
+                                        Style="{StaticResource BaseButtonStyle}"
+                                        Content="{Binding CreateUnconfiguredButtonText}"
+                                        Command="{Binding CreateUnconfiguredProfileCommand}"
+                                        Visibility="{Binding CanCreateUnconfiguredProfile, Converter={StaticResource BoolToVisibility}}"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Empty state -->
+                        <Border Style="{StaticResource InsetCardStyle}"
+                                Padding="18,16"
+                                Visibility="{Binding HasNoProfiles, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="No station callsigns configured yet" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock Text="Add your current callsign and any previous callsigns you have logged in LoTW."
+                                               Style="{StaticResource CaptionStyle}"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Content="Add station callsign"
+                                        Command="{Binding AddProfileCommand}"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Configured station profiles -->
+                        <ItemsControl ItemsSource="{Binding Profiles}"
+                                      Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource InsetCardStyle}" Padding="14,12" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Margin="0,0,14,0">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Callsign}"
+                                                               FontSize="15"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource AccentTextBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Text=" — "
+                                                               Foreground="{StaticResource TextFaintBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="13.5"
+                                                               FontWeight="Medium"
+                                                               VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource ChipStyle}"
+                                                            Margin="10,0,0,0"
+                                                            Padding="7,2"
+                                                            Background="{StaticResource SuccessSoftBrush}"
+                                                            BorderBrush="#245239"
+                                                            Visibility="{Binding IsDefault, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="ACTIVE"
+                                                                   FontSize="9"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource SuccessBrush}" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource ChipStyle}"
+                                                            Margin="8,0,0,0"
+                                                            Padding="7,2">
+                                                        <TextBlock Text="{Binding QsoCountText}"
+                                                                   FontSize="9.5"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource TextMutedBrush}" />
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                    <TextBlock Text="{Binding TqslLocationText}" FontSize="11.5">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasTqslLocation}" Value="False">
+                                                                        <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="  ·  " Foreground="{StaticResource TextFaintBrush}" FontSize="11.5" />
+                                                    <TextBlock Text="{Binding DetailsText}" Style="{StaticResource HintStyle}" FontSize="11.5" />
+                                                </StackPanel>
+
+                                                <TextBlock Text="{Binding Notes}"
+                                                           Style="{StaticResource HintStyle}"
+                                                           Margin="0,4,0,0"
+                                                           Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource GhostButtonStyle}"
+                                                        Content="Set active"
+                                                        Margin="0,0,6,0"
+                                                        Visibility="{Binding IsNotDefault, Converter={StaticResource BoolToVisibility}}"
+                                                        Command="{Binding DataContext.SetDefaultProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource BaseButtonStyle}"
+                                                        Content="Edit"
+                                                        Margin="0,0,6,0"
+                                                        Command="{Binding DataContext.EditProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource GhostButtonStyle}"
+                                                        Content="Remove"
+                                                        Command="{Binding DataContext.DeleteProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.25*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="1*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Database -->
+                    <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="DATABASE" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                            <TextBlock Text="The logbook is stored locally in SQLite with write-ahead logging."
+                                       Style="{StaticResource CaptionStyle}"
+                                       Margin="0,0,0,14" />
+
+                            <TextBlock Text="DATABASE FILE" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding DatabasePath, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     ToolTip="{Binding DatabasePath}"
+                                     FontFamily="Cascadia Mono, Consolas"
+                                     FontSize="11" />
+
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource InsetCardStyle}" Padding="12,10" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding QsoCountText}" FontSize="18" FontWeight="SemiBold" />
+                                        <TextBlock Text="contacts" Style="{StaticResource HintStyle}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource InsetCardStyle}" Padding="12,10" Margin="6,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DatabaseSizeText}" FontSize="18" FontWeight="SemiBold" />
+                                        <TextBlock Text="on disk" Style="{StaticResource HintStyle}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <Button Style="{StaticResource BaseButtonStyle}" Content="Back up database…" Command="{Binding BackupCommand}" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource BaseButtonStyle}"
+                                        Content="Restore backup…"
+                                        Command="{Binding RestoreCommand}"
+                                        Margin="0,0,8,0"
+                                        ToolTip="Load a previously backed-up SQLite database file, overwriting existing data (writes a safety backup first)" />
+                                <Button Style="{StaticResource GhostButtonStyle}" Content="Open data folder" Command="{Binding OpenFolderCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- About -->
+                    <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="ABOUT" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,12" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource AccentBrush}" Margin="0,0,13,0">
+                                    <Path Data="M 8 3 L 8 7 M 5 7 L 11 7 M 6 7 L 3 20 M 10 7 L 13 20 M 4.5 14 L 11.5 14 M 5 18 L 11 18"
+                                          Stroke="#1C1408"
+                                          StrokeThickness="1.6"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Stretch="Uniform"
+                                          Margin="9" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="HamLog" FontSize="17" FontWeight="SemiBold" />
+                                    <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}"
+                                               Text="{Binding VersionText, StringFormat=Version {0}}" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Style="{StaticResource DividerStyle}" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="92" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Runtime" Style="{StaticResource HintStyle}" />
+                                <TextBlock Grid.Column="1" Text="{Binding RuntimeText}" FontSize="11.5" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="1" Text="System" Style="{StaticResource HintStyle}" Margin="0,7,0,0" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OsText}" FontSize="11.5" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                <TextBlock Grid.Row="2" Text="Interface" Style="{StaticResource HintStyle}" Margin="0,7,0,0" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="WPF · dark theme" FontSize="11.5" Margin="0,7,0,0" />
+                            </Grid>
+
+                            <Border Style="{StaticResource DividerStyle}" />
+
+                            <TextBlock Style="{StaticResource CaptionStyle}">
+                                <Hyperlink NavigateUri="https://www.arrl.org/lotw/" RequestNavigate="Hyperlink_RequestNavigate">ARRL Logbook of the World</Hyperlink>
+                                <Run Text="  ·  " Foreground="{StaticResource TextFaintBrush}" />
+                                <Hyperlink NavigateUri="https://wsjt.sourceforge.io/" RequestNavigate="Hyperlink_RequestNavigate">WSJT-X</Hyperlink>
+                                <Run Text="  ·  " Foreground="{StaticResource TextFaintBrush}" />
+                                <Hyperlink NavigateUri="https://adif.org/" RequestNavigate="Hyperlink_RequestNavigate">ADIF</Hyperlink>
+                            </TextBlock>
+
+                            <TextBlock Text="ADIF import/export is local and lossless for known fields; unrecognised ADIF tags are preserved in each contact."
+                                       Style="{StaticResource HintStyle}"
+                                       Margin="0,12,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,20,0">
+                            <TextBlock Text="WSJT-X DUPLICATE CHECK" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                            <TextBlock Text="{Binding DuplicateSummary}" FontSize="13.5" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasDuplicatePairs}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="WSJT-X can broadcast the same contact as QSO_LOGGED and LOGGED_ADIF. HamLog now merges those messages using the ADIF start time. This cleanup repairs pairs created by earlier versions; a backup is written first and imported ADIF history is not touched."
+                                       Style="{StaticResource CaptionStyle}"
+                                       Margin="0,7,0,0"
+                                       MaxWidth="920" />
+                            <TextBlock Text="{Binding DuplicateStatus}"
+                                       FontSize="11.5"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,0"
+                                       Foreground="{Binding DuplicateStatusLevel, Converter={StaticResource ActivityLevelToBrush}}"
+                                       Visibility="{Binding HasDuplicateStatus, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Content="Remove duplicate pairs"
+                                Command="{Binding CleanDuplicatesCommand}"
+                                VerticalAlignment="Center"
+                                MinWidth="180" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource InsetCardStyle}" Margin="0,14,0,0" Padding="14">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE72E;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14"
+                                   Foreground="{StaticResource SuccessBrush}"
+                                   Margin="0,0,10,0"
+                                   VerticalAlignment="Top" />
+                        <TextBlock Style="{StaticResource HintStyle}" MaxWidth="900">
+                            Your single LoTW login password is stored only if you choose "Remember password" and is encrypted with
+                            Windows DPAPI for this user account. TQSL signing and LoTW transfers happen on this PC;
+                            HamLog has no cloud service.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,206 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using HamLog.Core.Lotw;
+
+namespace HamLog.Core.Tests;
+
+public class HttpLotwClientTests
+{
+    private sealed class StubHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+
+        public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        {
+            _responder = responder;
+        }
+
+        public HttpRequestMessage? LastRequest { get; private set; }
+
+        public string? LastBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            if (request.Content is not null)
+            {
+                LastBody = await request.Content.ReadAsStringAsync(cancellationToken);
+            }
+
+            return _responder(request);
+        }
+    }
+
+    [Fact]
+    public async Task DownloadBuildsLoTWQueryAndReturnsReport()
+    {
+        const string report = "<ADIF_VER:5>3.1.4\n<EOH>\n<CALL:5>K1ABC<QSO_DATE:8>20260101<TIME_ON:6>120000<BAND:3>20m<MODE:3>FT8<EOR>";
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(report, Encoding.UTF8, "text/plain"),
+        });
+        var client = new HttpLotwClient(new HttpClient(handler));
+
+        var response = await client.DownloadReportAsync("test@example.com", "secret", new DateTime(2026, 1, 2));
+
+        Assert.True(response.Success, response.Message);
+        Assert.Equal(report, response.Content);
+        var uri = handler.LastRequest!.RequestUri!.ToString();
+        Assert.Contains("login=test%40example.com", uri);
+        Assert.Contains("qso_query=1", uri);
+        Assert.Contains("qso_qsl=yes", uri);
+        Assert.Contains("qso_qslsince=2026-01-02", uri);
+        Assert.Contains("qso_withown=yes", uri);
+        Assert.Contains("qso_qsldetail=yes", uri);
+        Assert.Contains("qso_mydetail=yes", uri);
+        Assert.DoesNotContain("qso_owncall=", uri);
+    }
+
+    [Fact]
+    public async Task DownloadSupportsOwnCallFilterAndAllAcceptedQsos()
+    {
+        const string report = "<ADIF_VER:5>3.1.4\n<EOH>\n<CALL:5>K1ABC<STATION_CALLSIGN:5>N1OLD<QSO_DATE:8>20220101<TIME_ON:6>120000<BAND:3>20m<MODE:3>FT8<QSL_RCVD:1>N<EOR>";
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(report, Encoding.UTF8, "text/plain"),
+        });
+        var client = new HttpLotwClient(new HttpClient(handler));
+
+        var response = await client.DownloadReportAsync(
+            "W1AW",
+            "secret",
+            new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            new LotwQueryOptions(OwnCallsign: "n1old", ConfirmedOnly: false));
+
+        Assert.True(response.Success, response.Message);
+        var uri = handler.LastRequest!.RequestUri!.ToString();
+        Assert.Contains("qso_qsl=no", uri);
+        Assert.Contains("qso_qsorxsince=2020-01-01", uri);
+        Assert.Contains("qso_owncall=N1OLD", uri);
+        Assert.Contains("qso_withown=yes", uri);
+        Assert.Contains("qso_qsldetail=yes", uri);
+        Assert.Contains("qso_mydetail=yes", uri);
+    }
+
+    [Fact]
+    public async Task UploadDetectsLoTWRejectedCommentOnHttp200()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "hamlog-upload-rej-" + Guid.NewGuid().ToString("N") + ".tq8");
+        await File.WriteAllTextAsync(path, "signed-tq8-content");
+
+        try
+        {
+            var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    "<html><body><!-- .UPL. rejected --><!-- .UPLMESSAGE. Invalid signature for callsign --></body></html>",
+                    Encoding.UTF8,
+                    "text/html"),
+            });
+            var client = new HttpLotwClient(new HttpClient(handler));
+
+            var response = await client.UploadAsync("user", "pass", path);
+
+            Assert.False(response.Success);
+            Assert.Contains("Invalid signature", response.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task DownloadRejectsHtmlLoginPage()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<!DOCTYPE html><html><body>Please log in</body></html>", Encoding.UTF8, "text/html"),
+        });
+        var client = new HttpLotwClient(new HttpClient(handler));
+
+        var response = await client.DownloadReportAsync("user", "wrong", new DateTime(2026, 1, 1));
+
+        Assert.False(response.Success);
+        Assert.Contains("web page", response.Message);
+    }
+
+    [Fact]
+    public async Task DownloadReportsAuthenticationFailure()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var client = new HttpLotwClient(new HttpClient(handler));
+
+        var response = await client.DownloadReportAsync("user", "wrong", new DateTime(2026, 1, 1));
+
+        Assert.False(response.Success);
+        Assert.Equal(401, response.StatusCode);
+        Assert.Contains("rejected", response.Message);
+    }
+
+    [Fact]
+    public async Task UploadPostsSignedFileWithBasicAuth()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "hamlog-upload-" + Guid.NewGuid().ToString("N") + ".tq8");
+        await File.WriteAllTextAsync(path, "signed-tq8-content");
+
+        try
+        {
+            var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("<html><body>Your log has been uploaded.</body></html>", Encoding.UTF8, "text/html"),
+            });
+            var client = new HttpLotwClient(new HttpClient(handler));
+
+            var response = await client.UploadAsync("user", "pass", path);
+
+            Assert.True(response.Success, response.Message);
+            Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+            Assert.Equal("https://lotw.arrl.org/lotw/upload", handler.LastRequest.RequestUri!.ToString());
+            Assert.Equal("Basic", handler.LastRequest.Headers.Authorization!.Scheme);
+            Assert.Contains("signed-tq8-content", handler.LastBody);
+            Assert.Contains("upfile", handler.LastBody);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task UploadReportsRejectedCredentials()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "hamlog-upload-" + Guid.NewGuid().ToString("N") + ".tq8");
+        await File.WriteAllTextAsync(path, "signed");
+
+        try
+        {
+            var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+            var client = new HttpLotwClient(new HttpClient(handler));
+
+            var response = await client.UploadAsync("user", "wrong", path);
+
+            Assert.False(response.Success);
+            Assert.Equal(403, response.StatusCode);
+            Assert.Contains("rejected", response.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task UploadWithoutFileFails()
+    {
+        var client = new HttpLotwClient(new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))));
+
+        var response = await client.UploadAsync("user", "pass", Path.Combine(Path.GetTempPath(), "missing.tq8"));
+
+        Assert.False(response.Success);
+        Assert.Contains("not found", response.Message);
+    }
+}
