@@ -7,7 +7,8 @@
     <IconPath>$(MSBuildThisFileDirectory)..\..\src\HamLog.App\Assets\HamLog.ico</IconPath>
     <DefineConstants>PublishDir=$(PublishDir);ProductVersion=$(ProductVersion);IconPath=$(IconPath)</DefineConstants>
     <!-- .NET self-contained native DLLs occasionally omit a language ID in their version resource (ICE60). -->
-    <SuppressIces>ICE60</SuppressIces>
+    <!-- ICE61 is expected because AllowSameVersionUpgrades intentionally replaces the same version. -->
+    <SuppressIces>ICE60;ICE61</SuppressIces>
   </PropertyGroup>
 
   <ItemGroup>

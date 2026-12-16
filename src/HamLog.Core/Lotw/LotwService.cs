@@ -277,7 +277,7 @@ public sealed class LotwService
 
             if (!response.Success)
             {
-                _logger.Warn($"LoTW download failed: {response.Message}");
+                _logger.Warn($"LoTW download failed ({scopeLabel}, confirmedOnly={request.ConfirmedOnly}, since={since:yyyy-MM-dd}): {response.Message}");
                 return new LotwDownloadOutcome(false, response.Message, 0, 0, 0, 0, _clock());
             }
 

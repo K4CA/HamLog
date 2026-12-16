@@ -35,6 +35,36 @@ public class HttpLotwClientTests
     }
 
     [Fact]
+    public async Task FullHistoryTimeoutSuggestsShorterPeriodWithoutReturningCredentials()
+    {
+        var handler = new StubHandler(request => throw new TaskCanceledException(request.RequestUri!.ToString()));
+        using var http = new HttpClient(handler);
+        using var client = new HttpLotwClient(http);
+        var result = await client.DownloadReportAsync("user", "secret", new DateTime(1927, 1, 1),
+            new LotwQueryOptions(OwnCallsign: "K4CA"));
+
+        Assert.False(result.Success);
+        Assert.Contains("qso_owncall=K4CA", handler.LastRequest!.RequestUri!.Query);
+        Assert.Contains("1927-01-01", result.Message);
+        Assert.Contains("Last 30 days", result.Message);
+        Assert.DoesNotContain("secret", result.Message + result.Content);
+    }
+
+    [Fact]
+    public async Task CallerCancellationIsNotAReportTimeout()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var http = new HttpClient(new StubHandler(_ =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        }));
+        using var client = new HttpLotwClient(http);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            client.DownloadReportAsync("user", "secret", DateTime.UtcNow, cancellation.Token));
+    }
+
+    [Fact]
     public async Task DownloadBuildsLoTWQueryAndReturnsReport()
     {
         const string report = "<ADIF_VER:5>3.1.4\n<EOH>\n<CALL:5>K1ABC<QSO_DATE:8>20260101<TIME_ON:6>120000<BAND:3>20m<MODE:3>FT8<EOR>";

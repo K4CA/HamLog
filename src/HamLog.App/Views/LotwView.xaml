@@ -349,6 +349,8 @@
                                           ToolTip="Add LoTW records that cannot be matched to a local contact as new QSOs (preserving their STATION_CALLSIGN)." />
                             </Grid>
 
+                            <TextBlock Text="Everything requests the full history and may take several minutes. For recent updates, try Last 30 days."
+                                       TextWrapping="Wrap" FontSize="12" Margin="0,0,0,10" />
                             <Button Style="{StaticResource PrimaryButtonStyle}"
                                     Command="{Binding DownloadCommand}"
                                     MinHeight="38">

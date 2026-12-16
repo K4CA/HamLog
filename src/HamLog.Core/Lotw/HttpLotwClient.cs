@@ -32,7 +32,8 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
                 AutomaticDecompression = DecompressionMethods.All,
             })
             {
-                Timeout = TimeSpan.FromSeconds(100),
+                // LoTW can take several minutes to prepare a full-history report.
+                Timeout = TimeSpan.FromMinutes(5),
             };
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("HamLog/1.0 (+amateur radio logbook)");
             _ownsClient = true;
@@ -67,7 +68,9 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
             form.Add(fileContent, "upfile", Path.GetFileName(tq8Path));
             request.Content = form;
 
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken)
+            using var uploadTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            uploadTimeout.CancelAfter(TimeSpan.FromSeconds(100));
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, uploadTimeout.Token)
                 .ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var (uplAccepted, uplMessage) = ParseUploadComments(body);
@@ -107,7 +110,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
         {
             throw;
         }
-        catch (TaskCanceledException ex)
+        catch (OperationCanceledException ex)
         {
             return new LotwHttpResponse(false, 0, "The LoTW upload timed out.", ex.ToString());
         }
@@ -157,6 +160,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
         if (options.IncludeQslDetail) query.Append("&qso_qsldetail=yes");
         if (options.IncludeMyDetail) query.Append("&qso_mydetail=yes");
 
+        var timer = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, query.ToString());
@@ -212,9 +216,13 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
         {
             throw;
         }
-        catch (TaskCanceledException ex)
+        catch (OperationCanceledException)
         {
-            return new LotwHttpResponse(false, 0, "The LoTW download timed out.", ex.ToString());
+            var advice = since < DateTime.UtcNow.AddDays(-31)
+                ? "Try Last 30 days for recent updates, or retry the full request later."
+                : "Try again later or select a shorter period.";
+            return new LotwHttpResponse(false, 0,
+                $"The LoTW download timed out after {timer.Elapsed.TotalSeconds:F0} seconds (since {since:yyyy-MM-dd}). {advice}");
         }
         catch (HttpRequestException ex)
         {
