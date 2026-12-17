@@ -30,11 +30,13 @@
         </Grid>
 
         <!-- Busy -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,0"
+        <DockPanel Grid.Row="1" Margin="0,14,0,0"
                     Visibility="{Binding Busy, Converter={StaticResource BoolToVisibility}}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource BaseButtonStyle}"
+                    Content="Stop Transfer" Command="{Binding StopTransferCommand}" Margin="12,0,0,0" />
             <ProgressBar IsIndeterminate="True" Width="150" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding BusyText}" Margin="12,0,0,0" FontSize="12" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" />
-        </StackPanel>
+            <TextBlock Text="{Binding BusyText}" TextWrapping="Wrap" Margin="12,0,0,0" FontSize="12" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" />
+        </DockPanel>
 
         <!-- Page status -->
         <Border Grid.Row="2" Margin="0,12,0,0" Padding="12,9" CornerRadius="8" BorderThickness="1"
@@ -59,7 +61,7 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
                 <TextBlock Text="{Binding StatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
                            FontFamily="Segoe MDL2 Assets"
                            FontSize="12"
@@ -67,7 +69,7 @@
                            Margin="0,0,9,0"
                            VerticalAlignment="Center" />
                 <TextBlock Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-            </StackPanel>
+            </DockPanel>
         </Border>
 
         <ScrollViewer Grid.Row="3" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto">
@@ -266,7 +268,7 @@
                                     CornerRadius="7"
                                     Background="{StaticResource SurfaceAltBrush}"
                                     Visibility="{Binding HasUploadStatus, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel Orientation="Horizontal">
+                                <DockPanel>
                                     <TextBlock Text="{Binding UploadStatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
                                                FontFamily="Segoe MDL2 Assets"
                                                FontSize="11"
@@ -277,7 +279,7 @@
                                                FontSize="11.5"
                                                TextWrapping="Wrap"
                                                Foreground="{Binding UploadStatusLevel, Converter={StaticResource ActivityLevelToBrush}}" />
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
 
                             <TextBlock Text="{Binding LastUploadText}" Style="{StaticResource HintStyle}" Margin="0,11,0,0" />
@@ -349,7 +351,7 @@
                                           ToolTip="Add LoTW records that cannot be matched to a local contact as new QSOs (preserving their STATION_CALLSIGN)." />
                             </Grid>
 
-                            <TextBlock Text="Everything requests the full history and may take several minutes. For recent updates, try Last 30 days."
+                            <TextBlock Text="HamLog waits up to 5 minutes for a report. Stop Transfer ends the wait, but LoTW may still be processing the request."
                                        TextWrapping="Wrap" FontSize="12" Margin="0,0,0,10" />
                             <Button Style="{StaticResource PrimaryButtonStyle}"
                                     Command="{Binding DownloadCommand}"
@@ -365,7 +367,7 @@
                                     CornerRadius="7"
                                     Background="{StaticResource SurfaceAltBrush}"
                                     Visibility="{Binding HasDownloadStatus, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel Orientation="Horizontal">
+                                <DockPanel>
                                     <TextBlock Text="{Binding DownloadStatusLevel, Converter={StaticResource ActivityLevelToGlyph}}"
                                                FontFamily="Segoe MDL2 Assets"
                                                FontSize="11"
@@ -376,7 +378,7 @@
                                                FontSize="11.5"
                                                TextWrapping="Wrap"
                                                Foreground="{Binding DownloadStatusLevel, Converter={StaticResource ActivityLevelToBrush}}" />
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
 
                             <TextBlock Text="{Binding LastDownloadText}" Style="{StaticResource HintStyle}" Margin="0,11,0,0" />

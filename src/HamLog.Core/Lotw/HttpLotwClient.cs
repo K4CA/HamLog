@@ -20,6 +20,9 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
     [GeneratedRegex(@"<!--\s*\.UPLMESSAGE\.\s*(?<message>[\s\S]*?)\s*-->", RegexOptions.IgnoreCase)]
     private static partial Regex UplMessageRegex();
 
+    private static readonly TimeSpan UploadTimeout = TimeSpan.FromSeconds(35);
+    // LoTW may spend several minutes preparing a report, even after a client disconnects.
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(5);
     private readonly HttpClient _http;
     private readonly bool _ownsClient;
 
@@ -32,8 +35,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
                 AutomaticDecompression = DecompressionMethods.All,
             })
             {
-                // LoTW can take several minutes to prepare a full-history report.
-                Timeout = TimeSpan.FromMinutes(5),
+                Timeout = Timeout.InfiniteTimeSpan, // Each request has its own deadline.
             };
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("HamLog/1.0 (+amateur radio logbook)");
             _ownsClient = true;
@@ -43,6 +45,15 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
             _http = httpClient;
             _ownsClient = false;
         }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, TimeSpan deadline, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(deadline);
+        return await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token)
+            .ConfigureAwait(false);
     }
 
     public async Task<LotwHttpResponse> UploadAsync(
@@ -68,13 +79,10 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
             form.Add(fileContent, "upfile", Path.GetFileName(tq8Path));
             request.Content = form;
 
-            using var uploadTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            uploadTimeout.CancelAfter(TimeSpan.FromSeconds(100));
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, uploadTimeout.Token)
-                .ConfigureAwait(false);
+            using var response = await SendAsync(request, UploadTimeout, cancellationToken).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var (uplAccepted, uplMessage) = ParseUploadComments(body);
-            var message = !string.IsNullOrWhiteSpace(uplMessage) ? uplMessage : ExtractMessage(body);
+            var message = ExtractMessage(string.IsNullOrWhiteSpace(uplMessage) ? body : uplMessage, username, password);
 
             if (response.IsSuccessStatusCode)
             {
@@ -94,17 +102,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
                     body);
             }
 
-            var explanation = response.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                    "LoTW rejected the username or password.",
-                HttpStatusCode.RequestEntityTooLarge => "The signed log was too large for LoTW.",
-                HttpStatusCode.ServiceUnavailable => "LoTW is temporarily unavailable. Try again later.",
-                _ => $"LoTW returned HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).",
-            };
-
-            if (!string.IsNullOrWhiteSpace(message) && !message.Contains('<')) explanation += $" {message}";
-            return new LotwHttpResponse(false, (int)response.StatusCode, explanation, body);
+            return HttpFailure(response.StatusCode, message);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -167,31 +165,22 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
 
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken)
-                .ConfigureAwait(false);
+            using var response = await SendAsync(request, DownloadTimeout, cancellationToken).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
-                var explanation = response.StatusCode switch
-                {
-                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                        "LoTW rejected the username or password. Use your LoTW website login, not your TQSL certificate password.",
-                    HttpStatusCode.ServiceUnavailable => "LoTW is temporarily unavailable. Try again later.",
-                    _ => $"LoTW returned HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).",
-                };
-                return new LotwHttpResponse(false, (int)response.StatusCode, explanation, body);
+                return HttpFailure(response.StatusCode, ExtractMessage(body, username, password));
             }
 
             var trimmed = body.TrimStart();
             if (trimmed.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ||
                 trimmed.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
             {
-                return new LotwHttpResponse(
-                    false,
-                    (int)response.StatusCode,
-                    "LoTW returned a web page instead of an ADIF report. Check the username and password.",
-                    body);
+                var detail = ExtractMessage(body, username, password);
+                if (detail.Length == 0) detail = "Check the username and password.";
+                return new LotwHttpResponse(false, (int)response.StatusCode,
+                    $"LoTW returned a web page instead of an ADIF report. {detail}");
             }
 
             if (!body.Contains("<EOR>", StringComparison.OrdinalIgnoreCase) &&
@@ -203,11 +192,9 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
                     return new LotwHttpResponse(true, (int)response.StatusCode, "No new LoTW confirmations.", body);
                 }
 
-                return new LotwHttpResponse(
-                    false,
-                    (int)response.StatusCode,
-                    "LoTW did not return a recognisable ADIF report.",
-                    body);
+                var detail = ExtractMessage(body, username, password);
+                return new LotwHttpResponse(false, (int)response.StatusCode,
+                    detail.Length == 0 ? "LoTW did not return a recognisable ADIF report." : $"LoTW: {detail}");
             }
 
             return new LotwHttpResponse(true, (int)response.StatusCode, "LoTW report downloaded.", body);
@@ -220,7 +207,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
         {
             var advice = since < DateTime.UtcNow.AddDays(-31)
                 ? "Try Last 30 days for recent updates, or retry the full request later."
-                : "Try again later or select a shorter period.";
+                : "Allow the previous request to finish before retrying.";
             return new LotwHttpResponse(false, 0,
                 $"The LoTW download timed out after {timer.Elapsed.TotalSeconds:F0} seconds (since {since:yyyy-MM-dd}). {advice}");
         }
@@ -260,37 +247,51 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
         return (accepted, message);
     }
 
-    private static string ExtractMessage(string html)
+    private static LotwHttpResponse HttpFailure(HttpStatusCode status, string detail)
     {
-        if (string.IsNullOrWhiteSpace(html)) return string.Empty;
-
-        // The LoTW upload response is a small HTML page. Pull out text if possible, otherwise return
-        // a compact single line so error messages stay readable.
-        var text = html;
-        var bodyStart = text.IndexOf("<body", StringComparison.OrdinalIgnoreCase);
-        if (bodyStart >= 0) text = text[bodyStart..];
-
-        var stripped = new StringBuilder(text.Length);
-        var insideTag = false;
-        foreach (var c in text)
+        if (detail.Length == 0)
         {
-            if (c == '<')
+            detail = status switch
             {
-                insideTag = true;
-                continue;
-            }
-
-            if (c == '>')
-            {
-                insideTag = false;
-                continue;
-            }
-
-            if (!insideTag) stripped.Append(c);
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
+                    "LoTW rejected the username or password. Check your LoTW website login.",
+                HttpStatusCode.RequestEntityTooLarge => "The signed log was too large for LoTW.",
+                HttpStatusCode.ServiceUnavailable => "LoTW is temporarily unavailable. Try again later.",
+                _ => "LoTW did not provide an error explanation.",
+            };
         }
 
-        var compact = string.Join(' ', stripped.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return compact.Length > 500 ? compact[..500] : compact;
+        return new LotwHttpResponse(false, (int)status, $"LoTW (HTTP {(int)status}): {detail}");
+    }
+
+    [GeneratedRegex(@"<!--.*?-->|<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<[^>]*>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.NonBacktracking)]
+    private static partial Regex HtmlMarkupRegex();
+
+    private static string ExtractMessage(string html, string username, string password)
+    {
+        // This text is also written to the activity log. Skip forms, reports and echoed query strings.
+        if (string.IsNullOrWhiteSpace(html) || html.Length > 64 * 1024 ||
+            html.Contains("<form", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("<EOR>", StringComparison.OrdinalIgnoreCase)) return string.Empty;
+
+        var bodyStart = html.IndexOf("<body", StringComparison.OrdinalIgnoreCase);
+        if (bodyStart >= 0) html = html[bodyStart..];
+        var text = WebUtility.HtmlDecode(HtmlMarkupRegex().Replace(html, " "));
+        var decoded = WebUtility.UrlDecode(text);
+        if (decoded.Contains("password=", StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("login=", StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("Authorization:", StringComparison.OrdinalIgnoreCase)) return string.Empty;
+
+        foreach (var secret in new[] { username, password })
+        {
+            if (string.IsNullOrEmpty(secret)) continue;
+            text = text.Replace(secret, "[redacted]", StringComparison.OrdinalIgnoreCase);
+            if (WebUtility.UrlDecode(text).Contains(secret, StringComparison.OrdinalIgnoreCase)) return string.Empty;
+        }
+
+        var compact = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return compact.Length > 500 ? compact[..497] + "…" : compact;
     }
 
     public void Dispose()

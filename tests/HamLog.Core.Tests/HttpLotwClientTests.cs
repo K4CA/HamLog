@@ -65,6 +65,38 @@ public class HttpLotwClientTests
     }
 
     [Fact]
+    public async Task StopCancelsInFlightUploadAndDownload()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var http = new HttpClient(new WaitingHandler());
+        using var client = new HttpLotwClient(http);
+        var path = Path.GetTempFileName();
+        try
+        {
+            var upload = client.UploadAsync("user", "pass", path, cancellation.Token);
+            var download = client.DownloadReportAsync("user", "pass", DateTime.UtcNow, cancellation.Token);
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => upload.WaitAsync(TimeSpan.FromSeconds(2)));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download.WaitAsync(TimeSpan.FromSeconds(2)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class WaitingHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("Expected cancellation.");
+        }
+    }
+
+    [Fact]
     public async Task DownloadBuildsLoTWQueryAndReturnsReport()
     {
         const string report = "<ADIF_VER:5>3.1.4\n<EOH>\n<CALL:5>K1ABC<QSO_DATE:8>20260101<TIME_ON:6>120000<BAND:3>20m<MODE:3>FT8<EOR>";
@@ -141,6 +173,60 @@ public class HttpLotwClientTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task DownloadShowsLoTwPageLimitInsteadOfGeneric503()
+    {
+        using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("""
+                <html><head><title>Error 503</title></head><body>
+                <h1>Error 503</h1><b>Page Request Limit!</b><br>Only one page request per user at a time is allowed.
+                <p>Please allow sufficient time for the previous page(s) to finish loading before submitting any further requests.</p>
+                <script>hidden()</script></body></html>
+                """),
+        }));
+        using var client = new HttpLotwClient(http);
+        var result = await client.DownloadReportAsync("K1ABC", "secret", DateTime.UtcNow);
+
+        Assert.False(result.Success);
+        Assert.Contains("HTTP 503", result.Message);
+        Assert.Contains("Page Request Limit! Only one page request per user at a time is allowed.", result.Message);
+        Assert.Contains("before submitting any further requests.", result.Message);
+        Assert.DoesNotContain("<", result.Message);
+        Assert.DoesNotContain("hidden", result.Message);
+        Assert.DoesNotContain("temporarily unavailable", result.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<html><body><form>login details</form></body></html>")]
+    [InlineData("Request failed: ?login=K1ABC&amp;password=s%26cret")]
+    public async Task DownloadFallsBackForEmptyOrSensitiveErrors(string body)
+    {
+        using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent(body),
+        }));
+        using var client = new HttpLotwClient(http);
+        var result = await client.DownloadReportAsync("K1ABC", "s&cret", DateTime.UtcNow);
+
+        Assert.Equal("LoTW (HTTP 503): LoTW is temporarily unavailable. Try again later.", result.Message);
+        Assert.Null(result.Content);
+    }
+
+    [Fact]
+    public async Task DownloadDecodesEntitiesAndRedactsReflectedCredentials()
+    {
+        using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent("<body>Invalid account &amp; key: K1ABC s&amp;cret</body>"),
+        }));
+        using var client = new HttpLotwClient(http);
+        var result = await client.DownloadReportAsync("K1ABC", "s&cret", DateTime.UtcNow);
+
+        Assert.Equal("LoTW (HTTP 400): Invalid account & key: [redacted] [redacted]", result.Message);
     }
 
     [Fact]

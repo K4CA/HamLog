@@ -92,6 +92,7 @@ public sealed class LotwService
 
             for (var index = 0; index < plan.Batches.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var batch = plan.Batches[index];
                 var safeCall = SanitizeFileSegment(batch.Callsign);
                 var suffix = plan.Batches.Count > 1 ? $"-{index + 1}-{safeCall}" : string.Empty;
@@ -176,7 +177,8 @@ public sealed class LotwService
                 var marked = await _repository.MarkLotwUploadedAsync(
                     batch.Qsos.Select(q => q.Id).ToArray(),
                     _clock().Date,
-                    cancellationToken).ConfigureAwait(false);
+                    // Finish recording an accepted batch even if Stop was just pressed.
+                    CancellationToken.None).ConfigureAwait(false);
 
                 totalUploaded += marked;
                 TryDelete(adifPath);
@@ -311,6 +313,7 @@ public sealed class LotwService
 
             foreach (var record in document.Records)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var lotwQso = AdifMapper.ToQso(record, defaults, QsoSource.Lotw, warnings);
                 if (lotwQso is null)
                 {

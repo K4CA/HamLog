@@ -27,6 +27,7 @@ public sealed class LotwViewModel : ObservableObject
     private readonly LotwService _lotw;
     private readonly AppSettings _settings;
     private readonly IAppLogger _logger;
+    private CancellationTokenSource? _transfer;
     private readonly AsyncRelayCommand _saveCommand;
     private readonly AsyncRelayCommand _uploadCommand;
     private readonly AsyncRelayCommand _downloadCommand;
@@ -103,6 +104,7 @@ public sealed class LotwViewModel : ObservableObject
         _customFromText = DateTime.UtcNow.AddYears(-1).ToString("yyyy-MM-dd");
         _customToText = DateTime.UtcNow.ToString("yyyy-MM-dd");
 
+        StopTransferCommand = new RelayCommand(StopTransfer, () => _transfer is { IsCancellationRequested: false });
         _saveCommand = new AsyncRelayCommand(SaveSettingsAsync, () => !Busy);
         _uploadCommand = new AsyncRelayCommand(UploadAsync, () => !Busy);
         _downloadCommand = new AsyncRelayCommand(DownloadAsync, () => !Busy);
@@ -129,6 +131,8 @@ public sealed class LotwViewModel : ObservableObject
     public IReadOnlyList<PeriodOption> DownloadPeriods { get; }
 
     public IReadOnlyList<LotwDownloadScopeOption> DownloadScopes { get; }
+
+    public RelayCommand StopTransferCommand { get; }
 
     public AsyncRelayCommand SaveSettingsCommand => _saveCommand;
 
@@ -482,6 +486,28 @@ public sealed class LotwViewModel : ObservableObject
         }
     }
 
+    private void StopTransfer()
+    {
+        if (_transfer is not { IsCancellationRequested: false } transfer) return;
+        BusyText = "Stopping transfer…";
+        transfer.Cancel();
+        StopTransferCommand.RaiseCanExecuteChanged();
+    }
+
+    private CancellationTokenSource BeginTransfer()
+    {
+        _transfer = new CancellationTokenSource();
+        Busy = true;
+        StopTransferCommand.RaiseCanExecuteChanged();
+        return _transfer;
+    }
+
+    private void EndTransfer()
+    {
+        _transfer = null;
+        StopTransferCommand.RaiseCanExecuteChanged();
+    }
+
     private async Task UploadAsync()
     {
         if (Busy) return;
@@ -526,7 +552,9 @@ public sealed class LotwViewModel : ObservableObject
         var targetProfile = SelectedUploadTarget?.Profile;
         var activeProfile = targetProfile ?? profiles.FirstOrDefault(p => p.IsDefault) ?? profiles[0];
 
-        Busy = true;
+        // Another transfer may have started while settings and profiles were loading.
+        if (Busy) return;
+        using var transfer = BeginTransfer();
         BusyText = "Preparing the upload…";
         UploadStatus = string.Empty;
 
@@ -545,8 +573,12 @@ public sealed class LotwViewModel : ObservableObject
                 TargetProfileId: targetProfile?.Id,
                 ResubmitAlreadySent: ResubmitAlreadySent);
 
-            var progress = new Progress<string>(text => BusyText = text);
-            var outcome = await _lotw.UploadAsync(request, progress).ConfigureAwait(true);
+            var progress = new Progress<string>(text =>
+            {
+                if (_transfer == transfer && !transfer.IsCancellationRequested) BusyText = text;
+            });
+            var outcome = await _lotw.UploadAsync(request, progress, transfer.Token).ConfigureAwait(true);
+            EndTransfer();
 
             if (outcome.Success)
             {
@@ -590,6 +622,15 @@ public sealed class LotwViewModel : ObservableObject
                 }
             }
         }
+        catch (OperationCanceledException) when (transfer.IsCancellationRequested)
+        {
+            const string message = "Upload stopped. Check LoTW before retrying. A submitted file may still be processed.";
+            SetUploadStatus(message, ActivityLevel.Warning);
+            SetStatus(message, ActivityLevel.Warning);
+            AddActivity(message, ActivityLevel.Warning);
+            await RefreshPendingAsync().ConfigureAwait(true);
+            DataChanged?.Invoke(this, EventArgs.Empty);
+        }
         catch (Exception ex)
         {
             _logger.Error("LoTW upload failed.", ex);
@@ -598,6 +639,7 @@ public sealed class LotwViewModel : ObservableObject
         }
         finally
         {
+            if (_transfer != null) EndTransfer();
             Busy = false;
             BusyText = string.Empty;
         }
@@ -616,7 +658,8 @@ public sealed class LotwViewModel : ObservableObject
 
         if (!await PersistSettingsAsync(announce: false).ConfigureAwait(true)) return;
 
-        Busy = true;
+        if (Busy) return;
+        using var transfer = BeginTransfer();
         BusyText = "Requesting records from LoTW…";
         DownloadStatus = string.Empty;
 
@@ -638,8 +681,12 @@ public sealed class LotwViewModel : ObservableObject
                 ConfirmedOnly: SelectedDownloadScope.ConfirmedOnly,
                 Profiles: profiles);
 
-            var progress = new Progress<string>(text => BusyText = text);
-            var outcome = await _lotw.DownloadAsync(request, progress).ConfigureAwait(true);
+            var progress = new Progress<string>(text =>
+            {
+                if (_transfer == transfer && !transfer.IsCancellationRequested) BusyText = text;
+            });
+            var outcome = await _lotw.DownloadAsync(request, progress, transfer.Token).ConfigureAwait(true);
+            EndTransfer();
 
             if (outcome.Success)
             {
@@ -668,6 +715,15 @@ public sealed class LotwViewModel : ObservableObject
                 AddActivity(outcome.Message, ActivityLevel.Error);
             }
         }
+        catch (OperationCanceledException) when (transfer.IsCancellationRequested)
+        {
+            const string message = "Download stopped. Changes already saved remain in the logbook.";
+            SetDownloadStatus(message, ActivityLevel.Warning);
+            SetStatus(message, ActivityLevel.Warning);
+            AddActivity(message, ActivityLevel.Warning);
+            await RefreshPendingAsync().ConfigureAwait(true);
+            DataChanged?.Invoke(this, EventArgs.Empty);
+        }
         catch (Exception ex)
         {
             _logger.Error("LoTW download failed.", ex);
@@ -676,6 +732,7 @@ public sealed class LotwViewModel : ObservableObject
         }
         finally
         {
+            if (_transfer != null) EndTransfer();
             Busy = false;
             BusyText = string.Empty;
         }
