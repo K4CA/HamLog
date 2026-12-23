@@ -115,6 +115,7 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Text="WORKSPACE"
@@ -178,6 +179,14 @@
                         </Border>
 
                         <Button Grid.Row="3"
+                                Margin="14,0,14,8"
+                                Height="38"
+                                Style="{StaticResource BaseButtonStyle}"
+                                Content="Space WX"
+                                ToolTip="Show current solar and geomagnetic conditions"
+                                Click="SpaceWx_Click" />
+
+                        <Button Grid.Row="4"
                                 Margin="14,0,14,16"
                                 Height="38"
                                 Style="{StaticResource PrimaryButtonStyle}"

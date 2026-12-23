@@ -36,6 +36,9 @@ WSJT-X UDP packets on port 2237.
   - Decodes both `QSO_LOGGED` and `LOGGED_ADIF` messages, plus `Status`, `Heartbeat` and other packet types.
   - Merges the two messages for one contact into a single log entry, using the ADIF start time and the QSO_LOGGED end time.
   - Auto-logs contacts with duplicate suppression, showing a live packet monitor with raw hex tooltips.
+- **Space WX**
+  - Sidebar button opens a color-coded solar weather window: solar flux, sunspots, Kp/A index, X-ray and proton flux, NOAA R/S/G scales, solar wind and the three-day geomagnetic forecast.
+  - Live data from the NOAA Space Weather Prediction Center; feeds that are unavailable are listed and shown as "No data".
 - **Database backup, restore & installer**
   - Consistent online SQLite backups (`Settings > Database > Back up database…`).
   - Restore a backed-up `.db` file overwriting existing data (`Restore backup…`), with SQLite integrity verification, an automatic pre-restore safety backup, automatic v1→v2 schema upgrade, and immediate reload without restarting.

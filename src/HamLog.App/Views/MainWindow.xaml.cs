@@ -49,6 +49,8 @@ public partial class MainWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void SpaceWx_Click(object sender, RoutedEventArgs e) => new SpaceWX { Owner = this }.Show();
+
     private void ToggleMaximize() =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 

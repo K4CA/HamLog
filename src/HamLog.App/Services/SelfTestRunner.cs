@@ -178,6 +178,27 @@ public static class SelfTestRunner
             written.Add(dialogPath);
             messageDialog.Close();
 
+            // Live NOAA data; feeds that cannot be reached render as "No data" and do not fail the run.
+            var spaceWx = new SpaceWX { Owner = window, ShowInTaskbar = false, ShowActivated = false };
+            spaceWx.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            for (var i = 0; i < 100 && !spaceWx.RefreshButton.IsEnabled; i++)
+            {
+                await Task.Delay(250);
+            }
+
+            spaceWx.UpdateLayout();
+            var spaceWxPath = Path.Combine(screenshotDirectory, "spacewx.png");
+            RenderWindow(spaceWx, spaceWxPath);
+            written.Add(spaceWxPath);
+
+            spaceWx.Height = 1500;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var spaceWxFullPath = Path.Combine(screenshotDirectory, "spacewx-full.png");
+            RenderWindow(spaceWx, spaceWxFullPath);
+            written.Add(spaceWxFullPath);
+            spaceWx.Close();
+
             await File.WriteAllLinesAsync(resultPath,
             [
                 "HamLog self-test passed.",

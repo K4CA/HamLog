@@ -1,0 +1,92 @@
+<Window x:Class="HamLog.App.Views.SpaceWX"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Solar Weather"
+        Width="720"
+        Height="700"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize"
+        Icon="pack://application:,,,/Assets/HamLog.ico"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource PrimaryText}"
+        FontFamily="Segoe UI"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <ResourceDictionary Source="pack://application:,,,/Themes/SpaceWxTheme.xaml" />
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Solar Weather"
+                   FontSize="26"
+                   FontWeight="Bold"
+                   Margin="0,0,0,12"/>
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,12">
+
+            <Button x:Name="RefreshButton"
+                    Content="Refresh"
+                    Width="100"
+                    Height="32"
+                    Click="RefreshButton_Click"/>
+
+            <TextBlock x:Name="UpdatedText"
+                       Margin="12,0,0,0"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource SecondaryText}"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="2"
+                      VerticalScrollBarVisibility="Auto">
+
+            <StackPanel>
+
+                <GroupBox Header="Solar Activity" Margin="0,0,0,10">
+                    <WrapPanel x:Name="SolarPanel" Margin="6"/>
+                </GroupBox>
+
+                <GroupBox Header="Geomagnetic Field" Margin="0,0,0,10">
+                    <WrapPanel x:Name="GeomagPanel" Margin="6"/>
+                </GroupBox>
+
+                <GroupBox Header="Flares &amp; Radiation" Margin="0,0,0,10">
+                    <WrapPanel x:Name="RadiationPanel" Margin="6"/>
+                </GroupBox>
+
+                <GroupBox Header="Solar Wind" Margin="0,0,0,10">
+                    <WrapPanel x:Name="WindPanel" Margin="6"/>
+                </GroupBox>
+
+                <GroupBox Header="Color Key" Margin="0,0,0,10">
+                    <WrapPanel x:Name="LegendPanel" Margin="10"/>
+                </GroupBox>
+
+                <GroupBox Header="Three-Day Solar/Geomagnetic Forecast">
+                    <TextBox x:Name="ForecastTextBox"
+                             Margin="10"
+                             MinHeight="220"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Background="Transparent"
+                             BorderThickness="0"/>
+                </GroupBox>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="3"
+                   Text="Data source: NOAA Space Weather Prediction Center (SWPC)"
+                   Foreground="{DynamicResource SecondaryText}"
+                   Margin="0,12,0,0"/>
+    </Grid>
+</Window>
