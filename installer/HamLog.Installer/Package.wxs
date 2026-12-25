@@ -184,7 +184,17 @@
       <Files Include="$(var.PublishDir)\**">
         <Exclude Files="$(var.PublishDir)\HamLog.exe" />
         <Exclude Files="$(var.PublishDir)\**\*.pdb" />
+        <Exclude Files="$(var.PublishDir)\LOTWData.txt" />
       </Files>
+      <!--
+        Empty LOTW Debug log. HamLog runs without administrator rights and cannot write in Program Files,
+        so this one file is made writable by local users. The executable and folder stay protected.
+      -->
+      <Component Id="LotwDebugLog" Guid="9D0C7B52-4E1A-4F6B-A3C8-2B7E5D914A6F">
+        <File Id="LotwDataTxt" Source="LOTWData.txt" KeyPath="yes">
+          <PermissionEx Sddl="D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1301bf;;;BU)" />
+        </File>
+      </Component>
     </ComponentGroup>
 
     <Component Id="StartMenuShortcut"

@@ -104,7 +104,8 @@ public sealed class AppHost : IAsyncDisposable
         }
 
         var importer = new AdifImportService(repository, logger, profiles);
-        var httpClient = new HttpLotwClient();
+        var lotwDebugLog = new LotwDebugLog(AppPaths.LotwDebugFilePath, () => settings.LotwDebug, logger);
+        var httpClient = new HttpLotwClient(debugLog: lotwDebugLog);
         var lotwService = new LotwService(
             repository,
             new TqslSigner(),

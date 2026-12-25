@@ -35,6 +35,10 @@ public static class AppPaths
 
     public static string BackupsDirectory { get; }
 
+    /// <summary>LOTWData.txt lives in the folder that holds the executable.</summary>
+    public static string LotwDebugFilePath =>
+        Path.Combine(AppContext.BaseDirectory, HamLog.Core.Lotw.LotwDebugLog.FileName);
+
     public static string LogFilePath => Path.Combine(LogsDirectory, $"hamlog-{DateTime.Now:yyyyMMdd}.log");
 }
 

@@ -394,6 +394,22 @@
                     </Grid>
                 </Border>
 
+                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="TROUBLESHOOTING" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,10" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}"
+                                  Content="LOTW Debug"
+                                  IsChecked="{Binding LotwDebug}" />
+                        <TextBlock Text="When on, everything sent to and received from LoTW is appended to the file below. Your password is replaced with [redacted]. The file keeps growing until you delete it."
+                                   Style="{StaticResource CaptionStyle}"
+                                   Margin="0,8,0,8" />
+                        <TextBox Text="{Binding LotwDebugFilePath, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 FontFamily="Cascadia Mono, Consolas"
+                                 FontSize="11" />
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource InsetCardStyle}" Margin="0,14,0,0" Padding="14">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE72E;"

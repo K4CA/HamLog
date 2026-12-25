@@ -36,6 +36,9 @@ public sealed class AppSettings
 
     public bool LotwImportUnmatched { get; set; }
 
+    /// <summary>When on, traffic with LoTW is appended to LOTWData.txt beside the executable.</summary>
+    public bool LotwDebug { get; set; }
+
     public DateTime? LastLotwUploadUtc { get; set; }
 
     public DateTime? LastLotwDownloadUtc { get; set; }
@@ -104,6 +107,7 @@ public sealed class AppSettings
         LotwStationLocation = Get(values, "lotw.location");
         TqslPath = Get(values, "lotw.tqslPath");
         LotwImportUnmatched = GetBool(values, "lotw.importUnmatched", false);
+        LotwDebug = GetBool(values, "lotw.debug", false);
         WsjtxPort = GetInt(values, "wsjtx.port", 2237);
         WsjtxMulticast = Get(values, "wsjtx.multicast");
         WsjtxAutoLog = GetBool(values, "wsjtx.autoLog", true);
@@ -148,6 +152,10 @@ public sealed class AppSettings
         await SetAsync("lotw.uploadPeriod", LotwUploadPeriodDays.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
         await SetAsync("lotw.downloadPeriod", LotwDownloadPeriodDays.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Saves only the LOTW Debug switch, so flipping it leaves other settings untouched.</summary>
+    public Task SaveLotwDebugAsync(CancellationToken cancellationToken = default) =>
+        SetAsync("lotw.debug", LotwDebug ? "1" : "0", cancellationToken);
 
     private Task SetAsync(string key, string? value, CancellationToken cancellationToken) =>
         _store.SetAsync(key, value, cancellationToken);

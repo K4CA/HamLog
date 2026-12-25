@@ -167,6 +167,34 @@ public sealed class SettingsViewModel : ObservableObject
 
     public string DatabasePath => _settings.DatabasePath;
 
+    public bool LotwDebug
+    {
+        get => _settings.LotwDebug;
+        set
+        {
+            if (_settings.LotwDebug == value) return;
+            _settings.LotwDebug = value;
+            OnPropertyChanged();
+            _ = SaveLotwDebugAsync();
+        }
+    }
+
+    public string LotwDebugFilePath => AppPaths.LotwDebugFilePath;
+
+    private async Task SaveLotwDebugAsync()
+    {
+        try
+        {
+            await _settings.SaveLotwDebugAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"Could not save the LOTW Debug setting: {ex.Message}");
+            StatusMessage = $"Could not save the LOTW Debug setting: {ex.Message}";
+            StatusLevel = ActivityLevel.Error;
+        }
+    }
+
     public string DatabaseSizeText
     {
         get => _databaseSizeText;
@@ -574,6 +602,7 @@ public sealed class SettingsViewModel : ObservableObject
             await Task.Run(() => _database.RestoreFrom(dialog.FileName, safetyBackupPath)).ConfigureAwait(true);
 
             await _settings.ReloadAsync().ConfigureAwait(true);
+            OnPropertyChanged(nameof(LotwDebug));
             var active = await _profiles.GetDefaultAsync().ConfigureAwait(true);
             _settings.ApplyActiveProfile(active);
 

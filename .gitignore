@@ -23,6 +23,7 @@ coverage/
 *.db-shm
 *.log
 *.txt
+!installer/HamLog.Installer/LOTWData.txt
 *.props
 
 

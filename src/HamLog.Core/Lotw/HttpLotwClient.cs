@@ -25,9 +25,11 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(5);
     private readonly HttpClient _http;
     private readonly bool _ownsClient;
+    private readonly LotwDebugLog? _debugLog;
 
-    public HttpLotwClient(HttpClient? httpClient = null)
+    public HttpLotwClient(HttpClient? httpClient = null, LotwDebugLog? debugLog = null)
     {
+        _debugLog = debugLog;
         if (httpClient is null)
         {
             _http = new HttpClient(new SocketsHttpHandler
@@ -48,12 +50,34 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
     }
 
     private async Task<HttpResponseMessage> SendAsync(
-        HttpRequestMessage request, TimeSpan deadline, CancellationToken cancellationToken)
+        HttpRequestMessage request, TimeSpan deadline, string password, CancellationToken cancellationToken)
     {
+        var debugLog = _debugLog is { IsEnabled: true } ? _debugLog : null;
+        if (debugLog is not null)
+        {
+            await debugLog.WriteRequestAsync(request, _http.DefaultRequestHeaders, password).ConfigureAwait(false);
+        }
+
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(deadline);
-        return await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token)
-            .ConfigureAwait(false);
+        HttpResponseMessage response;
+        try
+        {
+            response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            debugLog?.WriteFailure(ex, password);
+            throw;
+        }
+
+        if (debugLog is not null)
+        {
+            await debugLog.WriteResponseAsync(response, password).ConfigureAwait(false);
+        }
+
+        return response;
     }
 
     public async Task<LotwHttpResponse> UploadAsync(
@@ -79,7 +103,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
             form.Add(fileContent, "upfile", Path.GetFileName(tq8Path));
             request.Content = form;
 
-            using var response = await SendAsync(request, UploadTimeout, cancellationToken).ConfigureAwait(false);
+            using var response = await SendAsync(request, UploadTimeout, password, cancellationToken).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var (uplAccepted, uplMessage) = ParseUploadComments(body);
             var message = ExtractMessage(string.IsNullOrWhiteSpace(uplMessage) ? body : uplMessage, username, password);
@@ -165,7 +189,7 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
 
-            using var response = await SendAsync(request, DownloadTimeout, cancellationToken).ConfigureAwait(false);
+            using var response = await SendAsync(request, DownloadTimeout, password, cancellationToken).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
