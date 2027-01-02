@@ -43,6 +43,14 @@ public sealed class AppSettings
 
     public DateTime? LastLotwDownloadUtc { get; set; }
 
+    public int LogDisplayLimit { get; private set; }
+
+    public async Task SaveLogDisplayLimitAsync(int limit)
+    {
+        await SetAsync("log.displayLimit", limit.ToString(CultureInfo.InvariantCulture), CancellationToken.None);
+        LogDisplayLimit = limit;
+    }
+
     public int WsjtxPort { get; set; } = 2237;
 
     public string WsjtxMulticast { get; set; } = string.Empty;
@@ -108,6 +116,7 @@ public sealed class AppSettings
         TqslPath = Get(values, "lotw.tqslPath");
         LotwImportUnmatched = GetBool(values, "lotw.importUnmatched", false);
         LotwDebug = GetBool(values, "lotw.debug", false);
+        LogDisplayLimit = GetInt(values, "log.displayLimit", 0);
         WsjtxPort = GetInt(values, "wsjtx.port", 2237);
         WsjtxMulticast = Get(values, "wsjtx.multicast");
         WsjtxAutoLog = GetBool(values, "wsjtx.autoLog", true);

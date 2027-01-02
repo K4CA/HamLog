@@ -25,6 +25,34 @@ public class RepositoryTests
     }
 
     [Fact]
+    public async Task AllRowsIncludesOldestContactBeyondThirtyThousandAndRespectsFilters()
+    {
+        using var fixture = new TestDatabase();
+        using var connection = fixture.Database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            WITH RECURSIVE numbers(n) AS (
+                SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 30001
+            )
+            INSERT INTO qsos (callsign, qso_date_utc, band, mode, dedupe_key, created_utc, modified_utc)
+            SELECT 'K' || n, '2026-05-01 12:00:00', CASE WHEN n = 1 THEN '40m' ELSE '20m' END,
+                   'FT8', n, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM numbers;
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        var repo = fixture.Repository;
+        var limited = await repo.QueryAsync(new LogbookQuery { Limit = 2000 });
+        Assert.Equal(2000, limited.Count);
+        Assert.Equal("K30001", limited[0].Callsign);
+
+        var all = await repo.QueryAsync(new LogbookQuery { Limit = null });
+        Assert.Equal(30001, all.Count);
+        Assert.Equal("K1", all[^1].Callsign);
+        var filtered = await repo.QueryAsync(new LogbookQuery { Limit = null, Band = "40m" });
+        Assert.Equal("K1", Assert.Single(filtered).Callsign);
+    }
+
+    [Fact]
     public async Task AddsQueriesUpdatesAndDeletesQso()
     {
         using var fixture = new TestDatabase();

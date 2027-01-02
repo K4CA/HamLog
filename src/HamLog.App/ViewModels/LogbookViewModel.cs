@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Threading;
@@ -14,7 +13,34 @@ namespace HamLog.App.ViewModels;
 
 public sealed class LogbookViewModel : ObservableObject
 {
-    private const int DisplayLimit = 2000;
+    private readonly AppSettings _settings;
+    private int _displayLimit;
+    public IReadOnlyList<int> DisplayLimits { get; } = [500, 1000, 2000, 5000, 10000, 25000, 50000, 0];
+
+    public int DisplayLimit
+    {
+        get => _displayLimit;
+        set
+        {
+            if (!DisplayLimits.Contains(value) || !SetProperty(ref _displayLimit, value)) return;
+            ScheduleRefresh();
+            _ = SaveDisplayLimitAsync(value);
+        }
+    }
+
+    private async Task SaveDisplayLimitAsync(int limit)
+    {
+        try
+        {
+            await _settings.SaveLogDisplayLimitAsync(limit);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Could not save the log display limit.", ex);
+            ShowNotice("Could not save the display limit for next time.", ActivityLevel.Error);
+        }
+    }
+
     private const string AllStationsLabel = "All stations";
     private const string UnassignedLabel = "Unassigned";
 
@@ -60,6 +86,7 @@ public sealed class LogbookViewModel : ObservableObject
         IStationProfileRepository profiles,
         AdifImportService importer,
         IDialogService dialogs,
+        AppSettings settings,
         Func<QsoDefaults> defaults,
         IAppLogger? logger = null)
     {
@@ -67,6 +94,8 @@ public sealed class LogbookViewModel : ObservableObject
         _profiles = profiles;
         _importer = importer;
         _dialogs = dialogs;
+        _settings = settings;
+        _displayLimit = DisplayLimits.Contains(settings.LogDisplayLimit) ? settings.LogDisplayLimit : 0;
         _defaults = defaults;
         _logger = logger ?? NullAppLogger.Instance;
 
@@ -93,7 +122,7 @@ public sealed class LogbookViewModel : ObservableObject
         Modes = ["All modes", .. ModeUtil.CommonModes];
     }
 
-    public ObservableCollection<QsoRow> Rows { get; } = [];
+    public IReadOnlyList<QsoRow> Rows { get; private set; } = [];
 
     private IReadOnlyList<string> _stationFilters;
 
@@ -374,7 +403,12 @@ public sealed class LogbookViewModel : ObservableObject
         try
         {
             var query = BuildQuery();
-            var qsos = await _repository.QueryAsync(query).ConfigureAwait(true);
+            // SQLite reads can complete synchronously. Keep large logs off the UI thread.
+            var rows = await Task.Run(async () =>
+            {
+                var qsos = await _repository.QueryAsync(query);
+                return qsos.Select(qso => new QsoRow(qso)).ToArray();
+            });
             var stats = await _repository.GetStatsAsync(query.StationCallsign).ConfigureAwait(true);
 
             if (version != _loadVersion) return;
@@ -382,17 +416,17 @@ public sealed class LogbookViewModel : ObservableObject
             _selectedRows = [];
             SelectedRow = null;
             NotifySelectionChanged();
-            Rows.Clear();
-            foreach (var qso in qsos) Rows.Add(new QsoRow(qso));
+            Rows = rows;
+            OnPropertyChanged(nameof(Rows));
 
             TotalQsos = stats.TotalQsos;
             Confirmed = stats.LotwConfirmed;
             PendingUpload = stats.LotwPendingUpload;
             var stationPrefix = SelectedStation == AllStationsLabel ? string.Empty : $"{SelectedStation} · ";
             SummaryText = $"{stationPrefix}{stats.TotalQsos:N0} QSOs · {stats.LotwConfirmed:N0} LoTW confirmed · {stats.LotwPendingUpload:N0} pending upload";
-            ShowingText = qsos.Count == DisplayLimit
-                ? $"Showing the newest {DisplayLimit:N0} · refine the search to narrow the log"
-                : $"Showing {qsos.Count:N0} QSO{(qsos.Count == 1 ? string.Empty : "s")}";
+            ShowingText = Rows.Count == query.Limit
+                ? $"Showing the newest {Rows.Count:N0}"
+                : $"Showing {Rows.Count:N0} QSO{(Rows.Count == 1 ? string.Empty : "s")}";
             OnPropertyChanged(nameof(IsEmpty));
         }
         catch (Exception ex)
@@ -429,7 +463,7 @@ public sealed class LogbookViewModel : ObservableObject
             Band = SelectedBand == "All bands" ? null : SelectedBand,
             Mode = SelectedMode == "All modes" ? null : SelectedMode,
             ConfirmedOnly = ConfirmedOnly,
-            Limit = DisplayLimit,
+            Limit = DisplayLimit == 0 ? null : DisplayLimit,
         };
     }
 

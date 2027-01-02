@@ -47,7 +47,7 @@ public sealed class MainViewModel : ObservableObject
         _settings = settings;
         _logger = logger ?? NullAppLogger.Instance;
 
-        Logbook = new LogbookViewModel(repository, profiles, importer, dialogs, () => settings.ToQsoDefaults(), logger);
+        Logbook = new LogbookViewModel(repository, profiles, importer, dialogs, settings, () => settings.ToQsoDefaults(), logger);
         Lotw = new LotwViewModel(repository, profiles, lotw, settings, logger);
         Wsjtx = new WsjtxViewModel(wsjtx, settings, logger);
         SettingsPage = new SettingsViewModel(settings, database, repository, profiles, dialogs, logger);

@@ -21,7 +21,8 @@ public sealed class LogbookQuery
 
     public DateTime? ToUtc { get; init; }
 
-    public int Limit { get; init; } = 2000;
+    /// <summary>Maximum number of matching contacts, or null for all matches.</summary>
+    public int? Limit { get; init; } = 2000;
 
     public bool Ascending { get; init; }
 }

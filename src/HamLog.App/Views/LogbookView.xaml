@@ -327,10 +327,27 @@
 
         <!-- Footer -->
         <Grid Grid.Row="3" Margin="2,10,2,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock Text="{Binding ShowingText}" Style="{StaticResource HintStyle}" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <TextBlock Text="{Binding SummaryText}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
-                <TextBlock Text="  ·  Double-click a row to edit" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}" />
+            <TextBlock Grid.Column="1" Text="{Binding SummaryText}" TextTrimming="CharacterEllipsis"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0"
+                       FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Row limit" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox Width="104" ItemsSource="{Binding DisplayLimits}"
+                          SelectedItem="{Binding DisplayLimit, Mode=TwoWay}"
+                          AutomationProperties.Name="Log row limit"
+                          ToolTip="Show the newest matching contacts or select All to scroll through every match.">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding StringFormat='{}{0:#,##0;-#,##0;All}'}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
             </StackPanel>
         </Grid>
     </Grid>

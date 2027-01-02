@@ -1084,7 +1084,6 @@ public sealed class LogbookRepository : ILogbookRepository
     {
         var sql = new StringBuilder("SELECT * FROM qsos WHERE 1 = 1");
         var parameters = new List<(string, object)>();
-        var limit = Math.Clamp(query.Limit, 1, 1_000_000);
 
         if (!string.IsNullOrWhiteSpace(query.SearchText))
         {
@@ -1155,8 +1154,11 @@ public sealed class LogbookRepository : ILogbookRepository
         sql.Append(query.Ascending
             ? " ORDER BY qso_date_utc ASC, id ASC"
             : " ORDER BY qso_date_utc DESC, id DESC");
-        sql.Append(" LIMIT $limit");
-        parameters.Add(("$limit", limit));
+        if (query.Limit is int limit)
+        {
+            sql.Append(" LIMIT $limit");
+            parameters.Add(("$limit", Math.Clamp(limit, 1, 1_000_000)));
+        }
 
         return (sql.ToString(), parameters);
     }
