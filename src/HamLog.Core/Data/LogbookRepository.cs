@@ -9,6 +9,8 @@ namespace HamLog.Core.Data;
 
 public sealed class LogbookRepository : ILogbookRepository
 {
+    private const int SqliteConstraintUnique = 2067; // SQLITE_CONSTRAINT_UNIQUE
+
     private readonly LogbookDatabase _database;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
@@ -83,7 +85,26 @@ public sealed class LogbookRepository : ILogbookRepository
         try
         {
             await using var connection = _database.OpenConnection();
-            await UpdateOnConnectionAsync(connection, qso, cancellationToken).ConfigureAwait(false);
+            var stored = await ReadQsoByIdAsync(connection, null, qso.Id, cancellationToken).ConfigureAwait(false);
+
+            // Rewrite the key only when the contact's identity changed. Contacts deliberately added as
+            // duplicates have a unique suffix on their key, which an unrelated edit must not remove.
+            var identityChanged = stored is not null &&
+                                  !string.Equals(stored.BuildDedupeKey(), qso.BuildDedupeKey(), StringComparison.Ordinal);
+
+            try
+            {
+                await UpdateOnConnectionAsync(
+                    connection,
+                    qso,
+                    cancellationToken,
+                    includeDedupeKey: identityChanged).ConfigureAwait(false);
+            }
+            catch (SqliteException ex) when (identityChanged && ex.SqliteExtendedErrorCode == SqliteConstraintUnique)
+            {
+                throw new InvalidOperationException(
+                    $"{qso.Callsign} at {qso.QsoDateUtc:yyyy-MM-dd HH:mm:ss} UTC is already in the logbook.", ex);
+            }
         }
         finally
         {

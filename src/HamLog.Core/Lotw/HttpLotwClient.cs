@@ -119,6 +119,16 @@ public sealed partial class HttpLotwClient : ILotwClient, IDisposable
                         body);
                 }
 
+                // LoTW documents an explicit accepted/rejected marker, so a page without one proves nothing.
+                if (uplAccepted is null)
+                {
+                    return new LotwHttpResponse(
+                        false,
+                        (int)response.StatusCode,
+                        $"LoTW did not confirm that it accepted the upload. Check your LoTW account before retrying. {message}".TrimEnd(),
+                        body);
+                }
+
                 return new LotwHttpResponse(
                     true,
                     (int)response.StatusCode,

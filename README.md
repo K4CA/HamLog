@@ -159,7 +159,7 @@ Choose a **Station callsign / profile** (either **All configured callsigns (auto
    `tqsl -c CALL -l "Location" -d -a compliant -f ignore -o output.tq8 input.adi -x`
    (using `-a all` when **Resubmit already-uploaded QSOs** is checked).
 4. POSTs each signed `.tq8` to `https://lotw.arrl.org/lotw/upload` with HTTP Basic auth and verifies LoTW's `.UPL.` acceptance response.
-5. Marks each accepted batch's contacts as sent with today's date (failures in one batch do not roll back or mis-mark other batches).
+5. Marks each accepted batch's signed contacts as sent with today's date; contacts TQSL skipped stay pending (failures in one batch do not roll back or mis-mark other batches).
 
 TQSL errors, out-of-date-range warnings, missing station locations, rejected uploads and network errors are shown in the upload/download status and the activity panel. A password-protected callsign certificate may prevent unattended signing.
 

@@ -13,7 +13,7 @@ public static class AdifMapper
         "RST_SENT", "RST_RCVD", "NAME", "QTH", "GRIDSQUARE", "COUNTRY", "STATE", "CNTY", "EMAIL",
         "COMMENT", "NOTES", "TX_PWR", "CONTEST_ID", "STX", "SRX", "STX_STRING", "SRX_STRING",
         "STATION_CALLSIGN", "APP_LOTW_OWNCALL", "MY_CALLSIGN", "MY_GRIDSQUARE", "OPERATOR", "DXCC", "CQZ", "ITUZ", "PROP_MODE", "SAT_NAME",
-        "POTA_REF", "SOTA_REF", "QSL_SENT", "QSL_RCVD", "QSLSDATE", "QSLRDATE",
+        "POTA_REF", "SOTA_REF", "QSL_SENT", "QSL_RCVD",
         "LOTW_QSL_SENT", "LOTW_QSLSDATE", "LOTW_QSL_RCVD", "LOTW_QSLRDATE",
         "EOR", "EOH", "ADIF_VER", "CREATED_BY", "PROGRAMID", "PROGRAMVERSION", "CREATED_TIMESTAMP",
     };
@@ -117,20 +117,24 @@ public static class AdifMapper
         qso.QslSent = NormalizeQslFlag(record.Get("QSL_SENT"));
         qso.QslReceived = NormalizeQslFlag(record.Get("QSL_RCVD"));
 
+        // In LoTW reports QSLSDATE/QSLRDATE are LoTW dates. Anywhere else they belong to paper QSL cards
+        // and are kept with the unmapped fields below.
+        var isLotwReport = source == QsoSource.Lotw;
         qso.LotwQslSent = NormalizeQslFlag(record.Get("LOTW_QSL_SENT"));
         qso.LotwQslSentDate =
             ParseAdifDate(record.Get("LOTW_QSLSDATE")) ??
-            ParseAdifDate(record.Get("QSLSDATE"));
+            (isLotwReport ? ParseAdifDate(record.Get("QSLSDATE")) : null);
 
         qso.LotwQslReceived = NormalizeQslFlag(record.Get("LOTW_QSL_RCVD"));
         qso.LotwQslReceivedDate =
             ParseAdifDate(record.Get("LOTW_QSLRDATE")) ??
-            ParseAdifDate(record.Get("QSLRDATE"));
+            (isLotwReport ? ParseAdifDate(record.Get("QSLRDATE")) : null);
 
         foreach (var (tag, value) in record.Fields)
         {
             if (KnownTags.Contains(tag)) continue;
             if (string.IsNullOrWhiteSpace(value)) continue;
+            if (isLotwReport && tag.ToUpperInvariant() is ("QSLSDATE" or "QSLRDATE")) continue;
             qso.ExtraFields[tag] = value;
         }
 

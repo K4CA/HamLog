@@ -140,10 +140,11 @@ public sealed class LotwService
                     continue;
                 }
 
-                if (signResult.FinalStatusCode == 9)
-                {
-                    warnings.Add($"{batchLabel}: TQSL reported that some QSOs were skipped as duplicates or outside the certificate date range.");
-                }
+                // Status 9 means TQSL left some contacts out, so find out which ones it did sign.
+                IReadOnlyList<Qso> signedQsos = signResult.FinalStatusCode == 9
+                    ? SignedLogReader.FindSigned(tq8Path, batch.Qsos)
+                    : batch.Qsos;
+                var skippedCount = batch.Qsos.Count - signedQsos.Count;
 
                 if (!string.IsNullOrWhiteSpace(signResult.Message))
                 {
@@ -173,9 +174,17 @@ public sealed class LotwService
                     continue;
                 }
 
-                progress?.Report($"Marking {batch.Qsos.Count} QSOs for {batchLabel} as uploaded…");
+                if (skippedCount > 0)
+                {
+                    warnings.Add(
+                        $"{batchLabel}: {skippedCount} of {batch.Qsos.Count} QSOs could not be confirmed as signed and stay pending. " +
+                        "TQSL skips duplicates and QSOs outside the certificate date range. If LoTW already has them, " +
+                        "download All accepted QSOs & QSLs to update the logbook.");
+                }
+
+                progress?.Report($"Marking {signedQsos.Count} QSOs for {batchLabel} as uploaded…");
                 var marked = await _repository.MarkLotwUploadedAsync(
-                    batch.Qsos.Select(q => q.Id).ToArray(),
+                    signedQsos.Select(q => q.Id).ToArray(),
                     _clock().Date,
                     // Finish recording an accepted batch even if Stop was just pressed.
                     CancellationToken.None).ConfigureAwait(false);
@@ -203,7 +212,11 @@ public sealed class LotwService
 
             var overallSuccess = !anyFailed && totalUploaded > 0;
             string summaryMessage;
-            if (!anyFailed)
+            if (!anyFailed && totalUploaded == 0)
+            {
+                summaryMessage = "LoTW accepted the upload, but no QSOs could be confirmed as signed. They stay pending.";
+            }
+            else if (!anyFailed)
             {
                 summaryMessage = plan.Batches.Count == 1
                     ? $"{totalUploaded} QSO{(totalUploaded == 1 ? string.Empty : "s")} signed and uploaded to LoTW."

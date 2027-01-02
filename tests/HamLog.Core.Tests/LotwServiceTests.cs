@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using HamLog.Core.Lotw;
 using HamLog.Core.Models;
 
@@ -8,6 +10,11 @@ public class LotwServiceTests
     private sealed class FakeSigner : ITqslSigner
     {
         public bool Success { get; set; } = true;
+
+        public int StatusCode { get; set; }
+
+        /// <summary>When set, a gzip file with this text is written, like a real .tq8.</summary>
+        public string? SignedLog { get; set; }
 
         public HashSet<string> FailCallsigns { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -26,9 +33,14 @@ public class LotwServiceTests
             }
 
             var ok = Success && !FailCallsigns.Contains(request.Callsign);
-            if (ok) File.WriteAllText(request.OutputTq8Path, $"fake tq8 payload for {request.Callsign}");
+            if (ok && SignedLog is not null)
+            {
+                using var gzip = new GZipStream(File.Create(request.OutputTq8Path), CompressionMode.Compress);
+                gzip.Write(Encoding.Latin1.GetBytes(SignedLog));
+            }
+            else if (ok) File.WriteAllText(request.OutputTq8Path, $"fake tq8 payload for {request.Callsign}");
             return Task.FromResult(ok
-                ? new TqslSignResult(true, "signed", request.TqslPath, request.OutputTq8Path, 0)
+                ? new TqslSignResult(true, "signed", request.TqslPath, request.OutputTq8Path, StatusCode)
                 : new TqslSignResult(false, $"certificate not found for {request.Callsign}"));
         }
     }
@@ -125,6 +137,48 @@ public class LotwServiceTests
         Assert.Equal("Y", stored!.LotwQslSent);
         Assert.NotNull(stored.LotwQslSentDate);
         Assert.Equal(0, await fixture.Repository.CountPendingLotwAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PartlySkippedUploadMarksOnlySignedQsos(bool readable)
+    {
+        using var fixture = new TestDatabase();
+        var signedId = await fixture.Repository.AddAsync(NewQso("K1ABC"));
+        var skippedId = await fixture.Repository.AddAsync(NewQso("K2XYZ"));
+        // Same layout as a file written by TQSL, including the signature tag.
+        const string signedLog = """
+            <TQSL_IDENT:12>TQSL V2.8.10
+
+            <Rec_Type:5>tCERT
+            <CERT_UID:1>1
+            <eor>
+
+            <Rec_Type:8>tCONTACT
+            <STATION_UID:1>1
+            <CALL:5>K1ABC
+            <BAND:3>20M
+            <MODE:3>FT8
+            <QSO_DATE:10>2026-01-01
+            <QSO_TIME:9>12:00:00Z
+            <SIGN_LOTW_V2.0:8:6>Fj1ZwlPX
+            <SIGNDATA:5>K1ABC
+            <eor>
+            """;
+        var signer = new FakeSigner { StatusCode = 9, SignedLog = readable ? signedLog : null };
+        var service = new LotwService(fixture.Repository, signer, new FakeClient());
+
+        var outcome = await service.UploadAsync(new LotwUploadRequest(
+            new LotwCredentials("user", "pass", "W1AW"),
+            new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        Assert.Equal(readable, outcome.Success);
+        Assert.Equal(readable ? 1 : 0, outcome.UploadedCount);
+        Assert.Contains(outcome.Warnings!, w => w.Contains("stay pending"));
+        Assert.Equal(readable, (await fixture.Repository.GetAsync(signedId))!.IsLotwSent);
+        Assert.False((await fixture.Repository.GetAsync(skippedId))!.IsLotwSent);
     }
 
     [Fact]

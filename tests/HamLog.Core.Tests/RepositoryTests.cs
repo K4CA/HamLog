@@ -71,6 +71,51 @@ public class RepositoryTests
     }
 
     [Fact]
+    public async Task EditingIdentityRefreshesDuplicateDetection()
+    {
+        using var fixture = new TestDatabase();
+        var repo = fixture.Repository;
+
+        var stored = await repo.GetAsync(await repo.AddAsync(NewQso(minute: 5)));
+        stored!.QsoDateUtc = stored.QsoDateUtc.AddMinutes(10);
+        await repo.UpdateAsync(stored);
+
+        Assert.Equal(0, await repo.AddAsync(NewQso(minute: 15))); // the corrected contact is a duplicate
+        Assert.True(await repo.AddAsync(NewQso(minute: 5)) > 0); // the original details are free again
+    }
+
+    [Fact]
+    public async Task EditingIntoAnotherContactIsRejected()
+    {
+        using var fixture = new TestDatabase();
+        var repo = fixture.Repository;
+
+        await repo.AddAsync(NewQso(minute: 5));
+        var id = await repo.AddAsync(NewQso(minute: 15));
+        var stored = await repo.GetAsync(id);
+        stored!.QsoDateUtc = stored.QsoDateUtc.AddMinutes(-10);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => repo.UpdateAsync(stored));
+        Assert.Contains("already in the logbook", error.Message);
+        Assert.Equal(15, (await repo.GetAsync(id))!.QsoDateUtc.Minute);
+    }
+
+    [Fact]
+    public async Task EditingNotesOnDeliberateDuplicateStillWorks()
+    {
+        using var fixture = new TestDatabase();
+        var repo = fixture.Repository;
+
+        await repo.AddAsync(NewQso());
+        var id = await repo.AddAsync(NewQso(), skipDuplicates: false);
+        var stored = await repo.GetAsync(id);
+        stored!.Notes = "Kept on purpose";
+        await repo.UpdateAsync(stored);
+
+        Assert.Equal("Kept on purpose", (await repo.GetAsync(id))!.Notes);
+    }
+
+    [Fact]
     public async Task FiltersBySearchBandModeAndConfirmation()
     {
         using var fixture = new TestDatabase();

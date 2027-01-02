@@ -144,6 +144,43 @@ public class AdifTests
     }
 
     [Fact]
+    public void PaperQslDatesSurviveRoundTripAndAreNotLotwDates()
+    {
+        var record = new AdifRecord();
+        record.Set("CALL", "K1ABC");
+        record.Set("QSO_DATE", "20260304");
+        record.Set("TIME_ON", "1830");
+        record.Set("BAND", "20m");
+        record.Set("MODE", "CW");
+        record.Set("QSLSDATE", "20260401");
+        record.Set("QSLRDATE", "20260415");
+
+        var qso = AdifMapper.ToQso(record, new QsoDefaults(), QsoSource.Adif, []);
+
+        Assert.Null(qso!.LotwQslSentDate);
+        Assert.Null(qso.LotwQslReceivedDate);
+        var text = AdifWriter.ToText([qso]);
+        Assert.Contains("<QSLSDATE:8>20260401", text);
+        Assert.Contains("<QSLRDATE:8>20260415", text);
+        Assert.DoesNotContain("LOTW_QSL", text);
+    }
+
+    [Fact]
+    public void LotwReportQslDateIsALotwDate()
+    {
+        var record = new AdifRecord();
+        record.Set("CALL", "K1ABC");
+        record.Set("QSO_DATE", "20260304");
+        record.Set("TIME_ON", "1830");
+        record.Set("QSLRDATE", "20260415");
+
+        var qso = AdifMapper.ToQso(record, new QsoDefaults(), QsoSource.Lotw, []);
+
+        Assert.Equal(new DateTime(2026, 4, 15, 0, 0, 0, DateTimeKind.Utc), qso!.LotwQslReceivedDate);
+        Assert.Empty(qso.ExtraFields);
+    }
+
+    [Fact]
     public void KeepsMicrowaveFrequenciesInMhz()
     {
         var record = new AdifRecord();

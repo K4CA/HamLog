@@ -9,6 +9,10 @@ public interface ILogbookRepository
 
     Task<int> AddRangeAsync(IEnumerable<Qso> qsos, bool skipDuplicates = true, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Saves changes to a contact. Throws <see cref="InvalidOperationException"/> when the edit would
+    /// make it a duplicate of another contact.
+    /// </summary>
     Task UpdateAsync(Qso qso, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);

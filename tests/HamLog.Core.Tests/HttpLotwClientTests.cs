@@ -267,7 +267,7 @@ public class HttpLotwClientTests
         {
             var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("<html><body>Your log has been uploaded.</body></html>", Encoding.UTF8, "text/html"),
+                Content = new StringContent("<html><body><!-- .UPL. accepted -->Your log has been uploaded.</body></html>", Encoding.UTF8, "text/html"),
             });
             var client = new HttpLotwClient(new HttpClient(handler));
 
@@ -279,6 +279,30 @@ public class HttpLotwClientTests
             Assert.Equal("Basic", handler.LastRequest.Headers.Authorization!.Scheme);
             Assert.Contains("signed-tq8-content", handler.LastBody);
             Assert.Contains("upfile", handler.LastBody);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task UploadWithoutAcceptanceMarkerIsNotSuccess()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("<html><body>Down for maintenance.</body></html>", Encoding.UTF8, "text/html"),
+            });
+            using var client = new HttpLotwClient(new HttpClient(handler));
+
+            var response = await client.UploadAsync("user", "pass", path);
+
+            Assert.False(response.Success);
+            Assert.Contains("did not confirm", response.Message);
+            Assert.Contains("Down for maintenance.", response.Message);
         }
         finally
         {
